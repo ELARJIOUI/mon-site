@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MZINDA · Suivi Chantier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f7fb;
+    --sidebar:#ffffff;
+    --card:#ffffff;
+    --border:#e4e9f0;
+    --border-soft:#edf1f6;
+    --text:#1e2a3a;
+    --text-dim:#7c8a9c;
+    --primary:#2f6fed;
+    --primary-dark:#1f55c4;
+    --primary-soft:#eaf1fe;
+    --green:#17a672;
+    --green-soft:#e4f7ee;
+    --amber:#e69a1f;
+    --amber-soft:#fdf1de;
+    --red:#e1483f;
+    --red-soft:#fceae8;
+    --radius:12px;
+    --radius-sm:8px;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+    --shadow-md:0 8px 24px rgba(30,42,58,.08);
+    /* alias conservés pour compatibilité des classes existantes */
+    --ink:#1e2a3a;
+    --steel:#ffffff;
+    --steel-2:#f4f7fb;
+    --paper:#f4f7fb;
+    --paper-2:#edf1f6;
+    --line:#e4e9f0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .display{font-family:'Manrope',sans-serif;font-weight:700;}
+
+  /* ---------- Header ---------- */
+  header.app-header{
+    background:var(--sidebar);
+    color:var(--text);
+    padding:16px 28px;
+    border-bottom:1px solid var(--border);
+  }
+  .header-row{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .mark{
+    height:56px;width:auto;max-width:120px;object-fit:contain;border-radius:6px;background:#fff;
+  }
+  .brand h1{font-family:'Manrope',sans-serif;font-weight:700;font-size:19px;margin:0;letter-spacing:-.01em;color:var(--text);}
+  .brand small{display:block;color:var(--text-dim);font-size:12px;margin-top:1px;}
+  .header-stats{display:flex;gap:10px;flex-wrap:wrap;}
+  .hstat{
+    text-align:left;background:var(--bg);border:1px solid var(--border-soft);border-radius:10px;padding:7px 14px;min-width:76px;
+  }
+  .hstat .v{font-family:'Manrope',sans-serif;font-size:17px;font-weight:700;color:var(--text);line-height:1.1;}
+  .hstat .l{font-size:10.5px;color:var(--text-dim);letter-spacing:.02em;margin-top:1px;}
+  .hazard{display:none;}
+
+  /* ---------- Layout ---------- */
+  .app-body{display:flex;min-height:calc(100vh - 76px);}
+  nav.sidebar{
+    width:220px;flex:0 0 220px;background:var(--sidebar);color:var(--text);
+    padding:16px 12px;border-right:1px solid var(--border);
+  }
+  nav.sidebar button{
+    display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;
+    color:var(--text-dim);font-family:'IBM Plex Sans',sans-serif;font-size:13.5px;font-weight:500;
+    padding:10px 14px;cursor:pointer;border-radius:9px;margin-bottom:2px;
+  }
+  nav.sidebar button .num{
+    font-family:'IBM Plex Mono',monospace;color:var(--text-dim);font-size:10.5px;background:var(--bg);
+    border-radius:6px;padding:2px 5px;
+  }
+  nav.sidebar button:hover{background:var(--bg);color:var(--text);}
+  nav.sidebar button.active{
+    background:var(--primary-soft);color:var(--primary-dark);font-weight:600;
+  }
+  nav.sidebar button.active .num{background:var(--primary);color:#fff;}
+
+  main{flex:1;padding:26px 30px 60px 30px;max-width:1400px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .view-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:20px;}
+  .view-head h2{font-family:'Manrope',sans-serif;font-weight:700;font-size:20px;margin:0 0 4px 0;letter-spacing:-.01em;color:var(--text);}
+  .view-head p{margin:0;color:var(--text-dim);font-size:13px;}
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    font-family:'IBM Plex Sans',sans-serif;font-weight:600;font-size:13px;
+    border:1px solid var(--primary);background:var(--primary);color:#fff;padding:9px 16px;
+    border-radius:var(--radius-sm);cursor:pointer;transition:background .12s,box-shadow .12s;
+  }
+  .btn:hover{background:var(--primary-dark);border-color:var(--primary-dark);}
+  .btn.secondary{background:#fff;color:var(--text);border-color:var(--border);}
+  .btn.secondary:hover{background:var(--bg);}
+  .btn.danger{background:#fff;border-color:var(--red-soft);color:var(--red);}
+  .btn.danger:hover{background:var(--red);color:#fff;border-color:var(--red);}
+  .btn.amber{background:var(--green);border-color:var(--green);color:#fff;}
+  .btn.amber:hover{background:#128a5e;border-color:#128a5e;}
+  .btn.small{padding:5px 10px;font-size:12px;}
+
+  /* ---------- Cards / KPI ---------- */
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:26px;}
+  .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px 18px 15px;position:relative;overflow:hidden;box-shadow:var(--shadow);}
+  .kpi::before{content:"";position:absolute;top:0;left:0;width:4px;height:100%;background:var(--primary);border-radius:0 4px 4px 0;}
+  .kpi.warn::before{background:var(--amber);}
+  .kpi.alert::before{background:var(--red);}
+  .kpi.ok::before{background:var(--green);}
+  .kpi .v{font-family:'Manrope',sans-serif;font-size:28px;font-weight:800;line-height:1;color:var(--text);}
+  .kpi .l{font-size:11.5px;color:var(--text-dim);letter-spacing:.01em;margin-top:7px;}
+
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px;box-shadow:var(--shadow);}
+  .panel h3{font-family:'Manrope',sans-serif;font-weight:700;font-size:13.5px;margin:0 0 14px 0;letter-spacing:0;color:var(--text);}
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12.5px;}
+  .bar-row .lbl{width:170px;flex:0 0 170px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bar-track{flex:1;background:var(--bg);height:9px;border-radius:5px;overflow:hidden;}
+  .bar-fill{height:100%;background:var(--primary);border-radius:5px;}
+  .bar-num{width:34px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text);}
+
+  /* ---------- Forms ---------- */
+  .formpanel{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:var(--radius);padding:18px 20px;margin-bottom:20px;display:none;box-shadow:var(--shadow-md);}
+  .formpanel.open{display:block;}
+  .formgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
+  .field{display:flex;flex-direction:column;gap:5px;}
+  .field.wide{grid-column:1/-1;}
+  .field label{font-size:11px;letter-spacing:.02em;color:var(--text-dim);font-weight:600;}
+  .field input,.field select,.field textarea{
+    font-family:'IBM Plex Sans',sans-serif;font-size:13px;padding:8px 10px;border:1px solid var(--border);
+    border-radius:var(--radius-sm);background:#fff;color:var(--text);
+  }
+  .field textarea{resize:vertical;min-height:44px;}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);}
+  .form-actions{display:flex;gap:10px;margin-top:16px;}
+
+  /* ---------- Toolbar / search ---------- */
+  .toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+  .toolbar .left{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .search-input{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;min-width:220px;background:#fff;}
+  .search-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);}
+  .filter-select{padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;background:#fff;}
+  .count-tag{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-dim);}
+
+  /* ---------- Table ---------- */
+  .table-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;max-height:64vh;box-shadow:var(--shadow);}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;}
+  thead th{
+    position:sticky;top:0;background:#fbfcfe;color:var(--text-dim);text-align:left;padding:11px 12px;
+    font-family:'IBM Plex Sans',sans-serif;font-weight:600;letter-spacing:.01em;font-size:11px;text-transform:uppercase;
+    white-space:nowrap;border-bottom:1px solid var(--border);
+  }
+  tbody td{padding:9px 12px;border-bottom:1px solid var(--border-soft);white-space:nowrap;}
+  tbody tr:hover{background:#f8fafc;}
+  .of-tag{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;background:var(--primary-soft);color:var(--primary-dark);
+    padding:3px 8px;border-radius:6px;font-weight:500;
+  }
+  .pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.01em;}
+  .pill.green{background:var(--green-soft);color:var(--green);}
+  .pill.red{background:var(--red-soft);color:var(--red);}
+  .pill.amber{background:var(--amber-soft);color:var(--amber);}
+  .pill.grey{background:var(--bg);color:var(--text-dim);}
+  .row-actions{display:flex;gap:6px;}
+  .icon-btn{background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:13px;padding:3px 6px;border-radius:6px;}
+  .icon-btn:hover{color:var(--text);background:var(--bg);}
+  .icon-btn.del:hover{color:var(--red);background:var(--red-soft);}
+  .empty-state{padding:44px 20px;text-align:center;color:var(--text-dim);}
+  .empty-state .big{font-family:'Manrope',sans-serif;font-weight:700;font-size:15px;color:var(--text);margin-bottom:6px;}
+
+  footer.app-footer{padding:16px 30px;color:var(--text-dim);font-size:11.5px;text-align:center;border-top:1px solid var(--border);}
+
+  /* ---------- Import buttons / modal ---------- */
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn.outline{background:#fff;border-color:var(--primary);color:var(--primary-dark);}
+  .btn.outline:hover{background:var(--primary-soft);}
+
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(20,26,36,.5);z-index:5000;
+    align-items:flex-start;justify-content:center;padding:36px 16px;overflow:auto;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal-box{
+    background:#fff;border-radius:16px;width:100%;max-width:760px;
+    box-shadow:0 24px 60px rgba(16,24,40,.25);
+  }
+  .modal-head{
+    background:#fff;color:var(--text);padding:18px 22px;display:flex;justify-content:space-between;align-items:center;
+    border-radius:16px 16px 0 0;border-bottom:1px solid var(--border);
+  }
+  .modal-head h3{margin:0;font-family:'Manrope',sans-serif;font-weight:700;font-size:16px;color:var(--text);}
+  .modal-head .step-label{font-size:11.5px;color:var(--primary);font-weight:600;margin-top:2px;}
+  .modal-close{background:none;border:none;color:var(--text-dim);font-size:18px;cursor:pointer;border-radius:8px;padding:2px 7px;}
+  .modal-close:hover{color:var(--text);background:var(--bg);}
+  .modal-body{padding:22px;max-height:60vh;overflow:auto;}
+  .modal-footer{padding:16px 22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+
+  .dropzone{
+    border:2px dashed var(--border);border-radius:var(--radius);padding:36px 20px;text-align:center;
+    cursor:pointer;background:var(--bg);
+  }
+  .dropzone:hover{border-color:var(--primary);background:var(--primary-soft);}
+  .dropzone .big{font-family:'Manrope',sans-serif;font-weight:700;font-size:15px;margin-bottom:6px;color:var(--text);}
+  .dropzone .small{font-size:12px;color:var(--text-dim);}
+
+  .import-row{display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap;}
+  .import-row label{font-size:11px;letter-spacing:.02em;color:var(--text-dim);font-weight:600;min-width:100px;}
+  .import-row select, .import-row input{padding:7px 9px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;background:#fff;}
+
+  .mapping-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:6px;}
+  .mapping-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border-soft);}
+  .mapping-item .target{font-size:12.5px;font-weight:600;flex:0 0 150px;color:var(--text);}
+  .mapping-item .target .req{color:var(--red);}
+  .mapping-item select{flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12.5px;background:#fff;}
+
+  .preview-wrap{margin-top:16px;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:auto;max-height:220px;}
+  .preview-wrap table{width:100%;border-collapse:collapse;font-size:11.5px;}
+  .preview-wrap th{background:var(--bg);padding:7px 8px;text-align:left;position:sticky;top:0;white-space:nowrap;color:var(--text-dim);}
+  .preview-wrap td{padding:7px 8px;border-top:1px solid var(--border-soft);white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;}
+
+  .mode-toggle{display:flex;gap:14px;}
+  .mode-toggle label{display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;font-weight:normal;letter-spacing:0;color:var(--text);}
+
+  .import-summary{font-size:13px;line-height:1.7;color:var(--text);}
+  .import-summary .num{font-family:'Manrope',sans-serif;font-weight:800;font-size:24px;color:var(--green);}
+
+  /* ---------- Export ---------- */
+  .btn.export{background:var(--green);border-color:var(--green);}
+  .btn.export:hover{background:#128a5e;border-color:#128a5e;}
+
+  @media (max-width:880px){
+    .app-body{flex-direction:column;}
+    nav.sidebar{width:100%;flex:none;display:flex;overflow-x:auto;padding:8px;border-right:none;border-bottom:1px solid var(--border);}
+    nav.sidebar button{flex:0 0 auto;white-space:nowrap;}
+    main{padding:18px;}
+    .bar-row .lbl{width:100px;flex:0 0 100px;}
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-row">
+    <div class="brand">
+      <img class="mark" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEA3ADcAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCABDAFwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKACiiigAooooAKKKKACiiigAooooASihm2gmvH/2gPinoGifDfxho9t450Lw94uutIvbfS1vNat7GZbswsI9rSSLtZXZfmyNpIPFVGLk7Cbsj1/cBRur8dtB1rxxZaIn9vePNfvdRTc0s2m/G3SIImGSQFjZ5GyBj+I5P5V7z8K/i5eX37CPxd8S+Htf8YLrNnPLALvxDrP2+6tWZIVzbzhEKDY+RhQVYk+hrung+VXUrmCq3Z+iFG4V+Z/wA0Hwl8RfhLoXiDxt+1P4m8L+JrwTG70p/HENsYds8iJmOVtw3Iqtyf4s9K9g+JENh8Of2J/iZc+BPizrHj6SK7jmHiNtfW+ubWUyWqNAk8RGwBADtyCPNb1rOWHUZcqlre2zGqjtzNH2huHTtRmvzI+J3xS8Z6R/wTb+FmvWPivW7bXtQ16S3u9Ui1CYXU8Yk1A7Gl3byMxpxn+Edqv6p4PudBlis5dY/al1+b7LBM2oeHUNzYStJCkh8qTcNwG/b06qfrTWGVrylbX8h+07I/SntSbhXmXwn+Gc/wAPPC+nCHxH4i8STw2Mkcf/AAlF6XmdpJWmBlO3IZS2zODhVA5xXxT8VP2/PiB4N/aYs9Ml8K2MVl4fM2jalotrrwktL2ecoUkN00KrGVaNMb48qFlB27jjKnQdVtQexUpqKVz9JKWsbwrd61e6JbT6/ptlpGpuuZbOwvWu4o/QCVooyxxjPyDnPXrWzXO9DQxNR8Sppl4bdrK+uSYDMHtbZpFOCcrkfxYHQ9cjHJryf4hfBP4W/EjUZL/xN8P7zXLxWkkEklvcAsxAORhwAWKjrjoM4r1jVvCOla3c+fd27SSlQhKyumVBYgcEf3m/M9jVS3+Heg2qyrFZMvm7tx8+Qn5k8s4O7IG3gAYA7YNXGXLqnqJq54XN+yP8Bo4TI3wnYkYOxYbktjaCTjzOcHjjuOAeteh+D/hv8PfC3g2/8EaH4MbT/DGovLHd6f8A2dN5Nx5ibXaRnHzAqoXJPQKOgrr7j4b+H7p4mls3Yxjan+kyjA+Y4ADdPnb9P7oxDefC/wAPX0M8U1tcGOfPmKl5Mm4l95OVcdST07HHTirdRyWrZPKjxuT9j/4BQwyO3wvQGN9jIsV0zcEjcoD/ADDjt6r611Gi/CH4aaH4A1XwNZ+A7uw8LatcLcXumC3nMcsjMq7y24njyYz8p4AX3r0t/BOkO0rfZ3RpVCsyTSKeGVhghuOVXkY6AVRm+GPh24mWWW0meZV2CRrubdgtu5O/k7snJ55NDqye8mPlR51ffCP4bax8NdC8Gaj8O73/AIRSwl+12ejvbykW0rPIu47HJ3fvZW5Y8MfavR9I8RWtjYW9raaNqkFnbpHEitaMAiAIFwDyQAx6Z/1be2ZrrwBot5HHHLBO0UeAsYupQuA+/Bw3Iz2PHAqK6+Gvh++ZXns5XdWZlb7VMCCwKk8P6cfgPQYhyvuwt2LKeLLe4t4mNnqUZlB+RrCYMuADz8vH3uPofQ1zsmi+GRoOo6YvgvztJ1KaaW7sDpKeXeyOytJJKhHzFyxYs45KknnGeqn8J6ZdeQZIGZoFdIj5rgorBgcc+jMPbPtWdJ8NPDklw0xsCrtnO2eQDltxwN2Bz6Uk0th6lmPxFa6fa28ENnf7Y441WNbKViq7RgZ24478/wAq1LO6a8tIJ/KeDzY1fyZ0/eJkZ2tg4BHQisO4+HOh3UzyTQ3Um9xIUN9OEDA5BCB9oxgDgdAB0AFb0NjBa28MEaERxII0GeigYApO3QZbooopAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB/9k=" alt="Logo SCIF">
+      <div>
+        <h1>Mzinda · Suivi Chantier</h1>
+        <small>Montage SCIF — RH &amp; HSE</small>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="hstat"><div class="v" id="hdrEffectif">–</div><div class="l">Effectif</div></div>
+      <div class="hstat"><div class="v" id="hdrPresence">–</div><div class="l">Présence</div></div>
+      <div class="hstat"><div class="v" id="hdrIncidents">–</div><div class="l">HSE ouverts</div></div>
+      <div class="hstat"><div class="v mono" id="hdrDate">–</div><div class="l">Aujourd'hui</div></div>
+    </div>
+    <button class="btn export" onclick="exportAllToExcel()" title="Exporte un classeur Excel avec une feuille résumé + les 5 modules détaillés">⇩ Rapport journalier (.xlsx)</button>
+  </div>
+</header>
+
+<div class="app-body">
+  <nav class="sidebar" id="sidebar">
+    <button data-view="dashboard" class="active"><span class="num">00</span> Tableau de bord</button>
+    <button data-view="personnel"><span class="num">01</span> Personnel</button>
+    <button data-view="rh"><span class="num">02</span> Rapport RH quotidien</button>
+    <button data-view="absences"><span class="num">03</span> Absences</button>
+    <button data-view="visites"><span class="num">04</span> Visites médicales</button>
+    <button data-view="hse"><span class="num">05</span> HSE — Incidents/AT</button>
+  </nav>
+
+  <main>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section class="view active" id="view-dashboard">
+      <div class="view-head">
+        <div>
+          <h2>Tableau de bord</h2>
+          <p>Vue consolidée des données saisies par l'équipe.</p>
+        </div>
+        <button class="btn outline" onclick="openBulkImportModal()">⇓ Actualiser plusieurs fichiers à la fois</button>
+      </div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="panel">
+        <h3>Effectif par fonction (top 8)</h3>
+        <div id="barFonction"></div>
+      </div>
+      <div class="panel">
+        <h3>Effectif par OF</h3>
+        <div id="barOF"></div>
+      </div>
+    </section>
+
+    <!-- ============ PERSONNEL ============ -->
+    <section class="view" id="view-personnel">
+      <div class="view-head">
+        <div>
+          <h2>01 · Liste du personnel</h2>
+          <p>Roster chantier — contrat, fonction, OF, shift.</p>
+        </div>
+        <div class="btn-row"><button class="btn outline" onclick="exportModuleToExcel('personnel')">⇩ Exporter cette feuille</button><button class="btn outline" onclick="openImportModal('personnel')">⤓ Importer un fichier</button><button class="btn amber" onclick="openForm('personnel')">+ Ajouter un agent</button></div>
+      </div>
+
+      <div class="formpanel" id="form-personnel"></div>
+
+      <div class="toolbar">
+        <div class="left">
+          <input class="search-input" placeholder="Rechercher nom, CIN, fonction…" oninput="applyFilter('personnel', this.value)">
+          <select class="filter-select" id="filter-personnel-of" onchange="applyOfFilter('personnel', this.value)"><option value="">Tous les OF</option></select>
+        </div>
+        <span class="count-tag" id="count-personnel"></span>
+      </div>
+      <div class="table-wrap" id="table-personnel"></div>
+    </section>
+
+    <!-- ============ RH QUOTIDIEN ============ -->
+    <section class="view" id="view-rh">
+      <div class="view-head">
+        <div>
+          <h2>02 · Rapport RH quotidien</h2>
+          <p>Prévu, présences, absences, retards, transferts, recrutements par OF et par date.</p>
+        </div>
+        <div class="btn-row"><button class="btn outline" onclick="exportModuleToExcel('rh')">⇩ Exporter cette feuille</button><button class="btn outline" onclick="openImportModal('rh')">⤓ Importer un fichier</button><button class="btn amber" onclick="openForm('rh')">+ Ajouter une ligne</button></div>
+      </div>
+
+      <div class="formpanel" id="form-rh"></div>
+
+      <div class="toolbar">
+        <div class="left">
+          <input class="search-input" placeholder="Rechercher OF, HRBP, agent…" oninput="applyFilter('rh', this.value)">
+        </div>
+        <span class="count-tag" id="count-rh"></span>
+      </div>
+      <div class="table-wrap" id="table-rh"></div>
+    </section>
+
+    <!-- ============ ABSENCES ============ -->
+    <section class="view" id="view-absences">
+      <div class="view-head">
+        <div>
+          <h2>03 · Suivi des absences</h2>
+          <p>Journal des absences quotidiennes par agent.</p>
+        </div>
+        <div class="btn-row"><button class="btn outline" onclick="exportModuleToExcel('absences')">⇩ Exporter cette feuille</button><button class="btn outline" onclick="openImportModal('absences')">⤓ Importer un fichier</button><button class="btn amber" onclick="openForm('absences')">+ Déclarer une absence</button></div>
+      </div>
+
+      <div class="formpanel" id="form-absences"></div>
+
+      <div class="panel" id="presencePanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <h3 style="margin:0;">Présence du personnel — aujourd'hui (<span id="presenceDateLabel"></span>)</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input class="search-input" id="presenceSearch" placeholder="Rechercher un agent…" oninput="renderPersonnelPresenceToday(this.value)" style="min-width:180px;">
+            <button class="btn secondary small" onclick="togglePresencePanel()" id="presenceToggleBtn">Masquer</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="table-presence" style="max-height:320px;"></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="left">
+          <input class="search-input" placeholder="Rechercher nom, OF, motif…" oninput="applyFilter('absences', this.value)">
+        </div>
+        <span class="count-tag" id="count-absences"></span>
+      </div>
+      <div class="table-wrap" id="table-absences"></div>
+    </section>
+
+    <!-- ============ VISITES MEDICALES ============ -->
+    <section class="view" id="view-visites">
+      <div class="view-head">
+        <div>
+          <h2>04 · Visites médicales</h2>
+          <p>Suivi des dates de visite — valable jusqu'à 1 an après la date de visite, puis à renouveler.</p>
+        </div>
+        <div class="btn-row"><button class="btn outline" onclick="exportModuleToExcel('visites')">⇩ Exporter cette feuille</button><button class="btn outline" onclick="openImportModal('visites')">⤓ Importer un fichier</button><button class="btn amber" onclick="openForm('visites')">+ Ajouter une visite</button></div>
+      </div>
+
+      <div class="formpanel" id="form-visites"></div>
+
+      <div class="panel" id="visiteCoveragePanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <h3 style="margin:0;">Couverture médicale par agent (liste du personnel)</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input class="search-input" id="coverageSearch" placeholder="Rechercher un agent…" oninput="renderVisiteCoverage(this.value)" style="min-width:180px;">
+            <button class="btn secondary small" onclick="toggleCoveragePanel()" id="coverageToggleBtn">Masquer</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="table-coverage" style="max-height:320px;"></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="left">
+          <input class="search-input" placeholder="Rechercher nom, CIN, fonction…" oninput="applyFilter('visites', this.value)">
+          <select class="filter-select" id="filter-visites-statut" onchange="applyStatusFilter('visites', this.value)">
+            <option value="">Tous statuts</option>
+            <option value="Renouveler">À renouveler</option>
+            <option value="Valable">Valable</option>
+          </select>
+          <button class="btn secondary small" onclick="recalcAllVisiteDates()" title="Recalcule la date de prochaine visite = date de visite + 1 an, pour tous les dossiers">🔁 Recalculer (visite +1 an)</button>
+        </div>
+        <span class="count-tag" id="count-visites"></span>
+      </div>
+      <div class="table-wrap" id="table-visites"></div>
+    </section>
+
+    <!-- ============ HSE ============ -->
+    <section class="view" id="view-hse">
+      <div class="view-head">
+        <div>
+          <h2>05 · HSE — Incidents / Accidents</h2>
+          <p>Presque-accidents, incidents et accidents du travail — plan d'action et efficacité.</p>
+        </div>
+        <div class="btn-row"><button class="btn outline" onclick="exportModuleToExcel('hse')">⇩ Exporter cette feuille</button><button class="btn outline" onclick="openImportModal('hse')">⤓ Importer un fichier</button><button class="btn amber" onclick="openForm('hse')">+ Déclarer un événement</button></div>
+      </div>
+
+      <div class="formpanel" id="form-hse"></div>
+
+      <div class="toolbar">
+        <div class="left">
+          <input class="search-input" placeholder="Rechercher nom, lieu, description…" oninput="applyFilter('hse', this.value)">
+          <select class="filter-select" id="filter-hse-statut" onchange="applyStatusFilter('hse', this.value)">
+            <option value="">Tous statuts</option>
+            <option value="En cours">En cours</option>
+            <option value="Clôturé">Clôturé</option>
+          </select>
+        </div>
+        <span class="count-tag" id="count-hse"></span>
+      </div>
+      <div class="table-wrap" id="table-hse"></div>
+    </section>
+
+  </main>
+</div>
+
+<div class="modal-overlay" id="bulkImportModal">
+  <div class="modal-box" style="max-width:860px;">
+    <div class="modal-head">
+      <div>
+        <h3>Actualiser plusieurs fichiers à la fois</h3>
+        <div class="step-label" id="bulkStepLabel">Étape 1 / 2 — Choisir les fichiers</div>
+      </div>
+      <button class="modal-close" onclick="closeBulkImportModal()">✕</button>
+    </div>
+    <div class="modal-body" id="bulkBody"></div>
+    <div class="modal-footer" id="bulkFooter"></div>
+  </div>
+</div>
+
+<footer class="app-footer">
+  Données enregistrées automatiquement et partagées avec l'équipe du chantier · Mzinda — Montage SCIF
+</footer>
+
+<!-- ============ IMPORT MODAL ============ -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h3 id="importTitle">Importer un fichier</h3>
+        <div class="step-label" id="importStepLabel">Étape 1 / 3 — Choisir le fichier</div>
+      </div>
+      <button class="modal-close" onclick="closeImportModal()">✕</button>
+    </div>
+    <div class="modal-body" id="importBody"></div>
+    <div class="modal-footer" id="importFooter"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   DATA MODEL / STORAGE
+   ========================================================================= */
+const STORE_KEYS = {
+  personnel: 'mzinda:personnel',
+  rh: 'mzinda:rh-reports',
+  absences: 'mzinda:absences',
+  visites: 'mzinda:visites-medicales',
+  hse: 'mzinda:hse-incidents',
+};
+
+const SEED_DATA = {"personnel": [{"contrat": "GC", "nom": "FOKRAOUI Hatim", "cin": "BH594191", "fonction": "AGENT ADMINISTRATIF", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedutqdiao3em", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "EN-NASIRY Salaheddine", "cin": "HA225523", "fonction": "AMBULANCIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed7w1jba0r1j", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL ABBASSI Mohamed", "cin": "HA242314", "fonction": "ANIMATEUR HSE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed1codthz1vx", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "AKRIM Driss", "cin": "H200846", "fonction": "CHAUDRONNIER", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seed8grb8jhnnd", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "KRIM Ahmed", "cin": "MA99412", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedw9lnwlrb7c", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ZIRARI Miloud", "cin": "HA101373", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed3oy7ac5gf0", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "OUKHDOUR Moha", "cin": "PA36578", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedwysi72usjm", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "HARMACH Omar", "cin": "GN25402", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedmz8vhy70er", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "SELLAMI Hassan", "cin": "W199952", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedp3fn43gl99", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "AMIMI Mohamed", "cin": "BJ200726", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedqk3da9eaeg", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "AIT EL HAJ Hassan", "cin": "N78818", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedwtymmgquch", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL AZHARY Morad", "cin": "MC190677", "fonction": "CHAUDRONNIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedwu8gynrsij", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "BENCHEMSY El mostafa", "cin": "M579736", "fonction": "CHAUFFEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedmyvyt63an5", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "LAKHSAM El Mehdi", "cin": "M530530", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedd72rwmskqe", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "ZIKRI Abderrahim", "cin": "MC118525", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed27zk39m4jy", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL-GHAZOUANI Azeddine", "cin": "GM138447", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed8punvub2mt", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "ROMANI Abdeljalil", "cin": "QA150430", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedq41ft6g67y", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "LASMAK Ismail", "cin": "GA126683", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed43hg65zg3p", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "DIHAJI Abdellatif", "cin": "M376372", "fonction": "CHEF D'EQUIPE ECHAFAUDAGE", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedbc1xon3tp8", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "MENGADI SAID", "cin": "M330659", "fonction": "CHEF D'EQUIPE SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed393c0cag3e", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "ID BOUTAJER Mohammed", "cin": "JC452475", "fonction": "CHEF MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedjau1304973", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "BELAMRI Abdellatif", "cin": "M498188", "fonction": "CHEF MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed7v3km6eg6x", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "NAIM Said", "cin": "V272901", "fonction": "CHEF MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedeifv2v16gx", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "KACIMI Adil", "cin": "T286548", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedy4afq1bn25", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "AAJIB El mehdi", "cin": "HA89151", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedksm79cnlpf", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "HAKIM Hafid", "cin": "H507501", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedwj2lmfs68u", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOUZA Mohamed", "cin": "GM176212", "fonction": "ECHAFAUDEUR", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedoaoni4e9wf", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "CHEMAA Abdelkoddous", "cin": "HA178841", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedfu0mjbrxvz", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "LAMTOUL Said", "cin": "M537081", "fonction": "ECHAFAUDEUR", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedoq135wwvpb", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "GHALLAB Hamdouny", "cin": "M377266", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seeddc8yvxxj11", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "EL GHAYATI Hamid", "cin": "GM164607", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedovjwjjb0vr", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ABOULAFYAH Yassine", "cin": "MC248351", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedjrhfc6k97n", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "MAATALLAH Abderrahim", "cin": "JB363588", "fonction": "ECHAFAUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedzwb1fgplqq", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL-HADRI Mustapha", "cin": "GK144420", "fonction": "ECHAFAUDEUR", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seed8ys30tjcwd", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "ERFIG Abdelaziz", "cin": "HA106796", "fonction": "ECHAFAUDEUR", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedtkoy12zdz2", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "BADR Jamal", "cin": "GA103748", "fonction": "ELECTRICIEN", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedapkox8w53w", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "EL HASSINE Amine", "cin": "MD9167", "fonction": "GEOMETRE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedt3bhao9o5n", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "ATTIF Ibrahim", "cin": "V127916", "fonction": "GRUTIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedudvs7w98iv", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "LASSABA Kamal", "cin": "H434036", "fonction": "GRUTIER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedunfqkggl6a", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL ARJIOUI Abdelillah", "cin": "AE142004", "fonction": "HR BUSINESS PARTNER", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedqpf3r8lby0", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOUCHAIRA Abdeladim", "cin": "EE642994", "fonction": "INFIRMIER", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedonpzgbsdvz", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "SHAIMED Hicham", "cin": "MC302536", "fonction": "INGÉNIEUR TRAVAUX", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedaklaw863eo", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL KTIRI HICHAM", "cin": "JC625238", "fonction": "INGÉNIEUR TRAVAUX", "of": "OF2885", "shift": "Jour", "remarques": "Non affecté à cet OF, comme convenu avec M. Ziach", "id": "seedpqbuitpemh", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "RMILI Abdelhak", "cin": "H174744", "fonction": "MAGASINIER", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedbo7g9uk05j", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "KABIBA Ayoub", "cin": "MC230822", "fonction": "MEULEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedypw6ujmsj6", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "JAIL Abdeladim", "cin": "QA196933", "fonction": "MEULEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedf58ylkc2gh", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "BENABOU EL MAHDI", "cin": "M550477", "fonction": "MEULEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedm554cmwdpm", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "EN-NASERY Hassan", "cin": "MC253541", "fonction": "MEULEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedyx0cgc8h7g", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "RAOUDI Kamal", "cin": "HA179408", "fonction": "MEULEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedqdl66ilaom", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "EZZARHOUNI Jaouad", "cin": "GA96251", "fonction": "MEULEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedvfmzxsuqfo", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "SABAR Abdelatif", "cin": "ID89330", "fonction": "MEULEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed13y93m2rpw", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "SAISSI-HASSANI Bouchaib", "cin": "M219641", "fonction": "MONTEUR", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedr2nwmuzagj", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "BOUROUMINE Said", "cin": "X133885", "fonction": "MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed08qv5kkd9o", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "ELHAITI Abderrahim", "cin": "M470905", "fonction": "MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedr18ucffyax", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "LAAFOU Amine", "cin": "HA204840", "fonction": "MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedy3gyw8w1o1", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL MAZOUZI Youssef", "cin": "HA231807", "fonction": "MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed6k1icsmna5", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "SALIMI Abdellah", "cin": "HA104241", "fonction": "MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedizvxqln80f", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "LABIAD JILALI", "cin": "GN184613", "fonction": "MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedbc4fpd4hb9", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "AYAD Atik", "cin": "M372035", "fonction": "MONTEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedi2uo62jots", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ECHTIOUI Jaouad", "cin": "D539246", "fonction": "OPERATEUR MANITOU", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed79ny7wdtex", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "GLAIBI Oussama", "cin": "HH306707", "fonction": "OPERATEUR NACELLE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed3ngfe89pfz", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "MACHMACH Adil", "cin": "WA274930", "fonction": "PRÉPARATEUR", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedkpl2rsshir", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL MAHDAOUY Abdelilah", "cin": "MJ2728", "fonction": "RESPONSABLE HSE", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedehzl4kq2us", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "LAZRAK Fouad", "cin": "M436824", "fonction": "RESPONSABLE QA/QC PROJET", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedkzdarinqfq", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "HATBI Abdelfattah", "cin": "M349122", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedak5i6b6l1y", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "ET THAQAFI Abdelkarim", "cin": "M513118", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed45w4uw4dpy", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "EN-NASERY Abdelilah", "cin": "MC289028", "fonction": "SOUDEUR", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seed5qtfsyjn3w", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL FEN Mourad", "cin": "GN213246", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedxx51d9dzmv", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "OILI ALLAH Abdelkarim", "cin": "HA138024", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedjtz6tnkuxq", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "MAHIR El Mahdi", "cin": "WA250406", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed2j6t1i66xb", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "ZEFFANE Moussa", "cin": "M302341", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedggebihapxc", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "RIM Abderrahim", "cin": "GN110144", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedv2njbbg8ki", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL AMRI Adil", "cin": "GA153381", "fonction": "SOUDEUR", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed19th6tamiw", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "MAHIR Jawad", "cin": "WB150480", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedoh6nimv558", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "NEJJAM Hicham", "cin": "GN94549", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedurkbp6wyc5", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "EL AOUD Mourad", "cin": "MC146765", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedpsnx2br8bw", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "ET TOURI Abdelaziz", "cin": "M377293", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed9royz28zmi", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "MOUJAHID Driss", "cin": "H154635", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedn0vs6o8m85", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "EL HAYDARY Rachid", "cin": "GJ3861", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed8jdkk7z00w", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "RADI Achraf", "cin": "X377982", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedf17o43fixk", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "ATTI Aziz", "cin": "QA49420", "fonction": "SOUDEUR MIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedyq9h9mzvgn", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ENNAJI Tariq", "cin": "H491242", "fonction": "SOUDEUR TIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedjdw3r265rr", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "TBATOU Rahal", "cin": "Y367009", "fonction": "SOUDEUR TIG", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seedfogilxvk75", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "OUZAID Omar", "cin": "D532575", "fonction": "SUPERVISEUR HSE", "of": "OF2873", "shift": "Jour", "remarques": "", "id": "seedodw34srq23", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "SADIF El mahdi", "cin": "HA163427", "fonction": "SUPERVISEUR HSE", "of": "OF2885", "shift": "Jour", "remarques": "", "id": "seed17hkmmhbz1", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BAHOUR Othmane", "cin": "H698567", "fonction": "AGENT ADMINISTRATIF", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedbq4byaqauj", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "KHAMER Yassine", "cin": "BL151708", "fonction": "AGENT RH", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seedq8kr4ufmia", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ELYASMINE Issam", "cin": "HA100416", "fonction": "AMBULANCIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedy0st05n0fw", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "GUENDOUL Youssef", "cin": "AE93262", "fonction": "CHAUDRONNIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed9y5fw6auui", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ELHAJIBI Abdelmajid", "cin": "M638873", "fonction": "CHAUDRONNIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed1ukjx0errt", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOUSBAA Abdelhaq", "cin": "HA184959", "fonction": "CHAUDRONNIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed8m9xsbuwbx", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "TAJI Omar", "cin": "Y326457", "fonction": "CHAUDRONNIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedghq8dxok72", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "JAJAA Said", "cin": "HH201773", "fonction": "CHAUDRONNIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed9ndal0gvc6", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "ETTOURI Mohammed", "cin": "WA62556", "fonction": "CHAUFFEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedqspj4rfwhz", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "SERNOU Miloud", "cin": "H229674", "fonction": "CHEF CHANTIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed0n97aegz4c", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "SAAIDI Abdelilah", "cin": "QA153379", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed78hr2lmok5", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "KHALDOUN Abdallah", "cin": "MA14649", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedb4bjehv2v4", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL AMARI Lhoucine", "cin": "HA177338", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedi6escami61", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "ESSABERY Chouaib", "cin": "M585592", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seed8tlgb5kooi", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "HAJJIYA Mounir", "cin": "T95563", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed22aw3kyw5v", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "ERAHOUI Zouhair", "cin": "IB158902", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "shift": "Jour", "remarques": "Congé", "id": "seedy2rb4qk5z6", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "AZZOUZ Younes", "cin": "BJ281145", "fonction": "CHEF D'EQUIPE ECHAFAUDAGE", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seedqenfqvlrxf", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL MANIAR Said", "cin": "M94547", "fonction": "CHEF D'EQUIPE SOUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seedtbq5s3lnog", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "RIM Badr", "cin": "C968267", "fonction": "CHEF ELECTRICIEN", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedzz1twnyohi", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "TAHIRI Mohamed", "cin": "V317618", "fonction": "COORDINATEUR HSE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seednoqggj20yg", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "ES-SATTAR Abdessamad", "cin": "T195522", "fonction": "ECHAFAUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedrqrrmrbc07", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "ADAIME Soufiane", "cin": "HH169350", "fonction": "ECHAFAUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seedl62jitb3f7", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BELEKEHAL Abdellatif", "cin": "H492287", "fonction": "ECHAFAUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedej5psovdcg", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BENHAJJOU Outman", "cin": "EA205954", "fonction": "ECHAFAUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedf01ljkp725", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "DEHAICHE Abdellah", "cin": "H240900", "fonction": "ECHAFAUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed9zrttte4jm", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "LABZIOUI Khalifa", "cin": "Y196739", "fonction": "ECHAFAUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed4wtucy0d0o", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ER RAHALI Aicha", "cin": "HH58010", "fonction": "FEMME DE MENAGE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedpv50jp360j", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "NOCEIR Ayoub", "cin": "MC268499", "fonction": "GEOMETRE", "of": "OF2853", "shift": "Jour", "remarques": "STC", "id": "seed3ges9ej1f0", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "OUCHRIF Youssef", "cin": "IC33907", "fonction": "GRUTIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedpn9topz5p8", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "SABIRI Brahim", "cin": "BK207166", "fonction": "GRUTIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed3rzq7ar9ct", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ANBAOUY Rida", "cin": "EE711785", "fonction": "INFIRMIER", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed0rqs4chl03", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "BENHABIBI Jamal", "cin": "Y457641", "fonction": "INGÉNIEUR TRAVAUX", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedi6c5tz5wog", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "FAKHCHI Mohammed", "cin": "H633769", "fonction": "MAGASINIER", "of": "OF2853", "shift": "Jour", "remarques": "Non affecté à cet OF, comme convenu avec M. Ziche", "id": "seedx4trb4edd3", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "DOUMY Tarik", "cin": "HA111384", "fonction": "MECANICIEN D'ENTRETIEN", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedy5wty8a759", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOURGAD Adil", "cin": "EA134569", "fonction": "MEULEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedypcqifb6xa", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "RHALEM El mahdi", "cin": "EA141257", "fonction": "MEULEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed25mta93kn4", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "BENZITI Smail", "cin": "H400022", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seeda1c370vmho", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "ZIMAOUY Issam", "cin": "MA83078", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedwos751nqeg", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "ZAIM Mohamed", "cin": "HA13088", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedgqh28r9cez", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL ABRIDI Essaid", "cin": "H191830", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedqhlu5qw5kt", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "NNAJIMI Mohammed", "cin": "H310947", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedksy7nljzlg", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "TAKNI Sif-eddine", "cin": "H706491", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedp6ui76uqgr", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "SASAA Abdeslam", "cin": "H115006", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed62j1irpjqf", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "HAMAR-ERRAS Redouane", "cin": "HA114564", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed5f50kicqy6", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "ID BOUTAJER Hicham", "cin": "JC495812", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "Autorisé", "id": "seedmm878nvia3", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "ZOURKAN Mouadh", "cin": "MC307693", "fonction": "MONTEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed2fs3qszz56", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "MOUNTADAR Ismail", "cin": "HA182325", "fonction": "PRÉPARATEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed8cgfwyg71r", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BENZID Abdessattar", "cin": "HH36833", "fonction": "PRÉPARATEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedkt9x5cygv8", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL HADEF Amine", "cin": "HH72940", "fonction": "PROJECT CONTROLLER", "of": "OF2853", "shift": "Jour", "remarques": "Congé", "id": "seedpi7mxw7nfp", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "BAZZY NAJWA", "cin": "EE940376", "fonction": "PROJECT CONTROLLER", "of": "OF2853", "shift": "Jour", "remarques": "Attente de confirmation de M. Youssef Said", "id": "seed3mkife569h", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "BOUCHAALA Ahmed", "cin": "CD244186", "fonction": "RESPONSABLE HSE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedagf9wl4lsi", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "JAOUAD Mouad", "cin": "BH490564", "fonction": "RESPONSABLE QA PROJET", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seedtkua9ehn06", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "EL BOURIMI Mohammed", "cin": "C614875", "fonction": "SOUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seedywoobe473m", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "HAFIANE Abdellah", "cin": "M550573", "fonction": "SOUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed20iva4whxf", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GS", "nom": "BENLMTOUNI Otmane", "cin": "SH127170", "fonction": "SOUDEUR", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedn1nbspa4ys", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "ZENDI Youness", "cin": "M614121", "fonction": "SOUDEUR MIG", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seed36g2752sr4", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "MAHIR Nabil", "cin": "WA202738", "fonction": "SOUDEUR MIG", "of": "OF2853", "shift": "Jour", "remarques": "Non Autorisé", "id": "seedd7syh4fqbu", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "NADIR Mustapha", "cin": "JT7909", "fonction": "SOUDEUR MIG", "of": "OF2853", "shift": "Jour", "remarques": "Congé", "id": "seed8f27eaancw", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "ATMANI El mustapha", "cin": "VA99597", "fonction": "SOUDEUR MIG", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedrekmiimd5h", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL YAMANI  Abdelmajid", "cin": "I352369", "fonction": "SOUDEUR MIG", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedy9v5e91s16", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "BENELKHOU Otman", "cin": "HA110319", "fonction": "SOUDEUR TIG", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedj6y0fm54ty", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "M", "nom": "ELHAOUA Abdelhanin", "cin": "GN145308", "fonction": "SOUDEUR TIG", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seednaixrz3hzq", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "G", "nom": "MELLAH Yassine", "cin": "WA163610", "fonction": "SUPERVISEUR HSE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedy22gvw06r8", "created_at": "2026-08-31T00:00:00.000Z"}, {"contrat": "GC", "nom": "NOQRA Soufiane", "cin": "HA194600", "fonction": "SUPERVISEUR HSE", "of": "OF2853", "shift": "Jour", "remarques": "", "id": "seedu6uavi3l6l", "created_at": "2026-08-31T00:00:00.000Z"}], "rh": [{"date": "2026-08-19", "hrbp": "EL ARJIOUI Abdelillah", "site": "Mzinda", "of": "OF 2853", "agent_administratif": "BAHOUR Othmane", "prevu": 64, "presence_nuit": 0, "presence_jour": 58, "absence": 6, "retard": 0, "arret_projet": 0, "acces_bloques": 0, "transfert_plus": 0, "transfert_moins": 0, "nv_recrue": 0, "stc": 0, "commentaire": "", "id": "seedral7kh672p", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-08-19", "hrbp": "EL ARJIOUI Abdelillah", "site": "Mzinda", "of": "OF 2885", "agent_administratif": "FOKRAOUI HATIM", "prevu": 50, "presence_nuit": 0, "presence_jour": 46, "absence": 4, "retard": 0, "arret_projet": 0, "acces_bloques": 0, "transfert_plus": 0, "transfert_moins": 0, "nv_recrue": 0, "stc": 0, "commentaire": "", "id": "seedyi5kma5s6r", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-08-19", "hrbp": "EL ARJIOUI Abdelillah", "site": "Mzinda", "of": "OF2873", "agent_administratif": "", "prevu": 36, "presence_nuit": 0, "presence_jour": 34, "absence": 2, "retard": 0, "arret_projet": 0, "acces_bloques": 0, "transfert_plus": 0, "transfert_moins": 0, "nv_recrue": 0, "stc": 0, "commentaire": "", "id": "seedodd9cwgte0", "created_at": "2026-08-19T00:00:00.000Z"}], "absences": [], "visites": [{"contrat": "GC", "nom": "BAHOUR Othmane", "cin": "H698567", "fonction": "AGENT ADMINISTRATIF", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedubte1swv36", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "KHAMER Yassine", "cin": "BL151708", "fonction": "AGENT RH", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedzjfhvcizn3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ELYASMINE Issam", "cin": "HA100416", "fonction": "AMBULANCIER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed4im91j9e7p", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL GDALI Jaouad", "cin": "HA253505", "fonction": "ANIMATEUR HSE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed27hp8d380w", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ED-DBALI Oualid", "cin": "HA213639", "fonction": "ANIMATEUR HSE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed27ddcphvvv", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "SAADANI EL Houcine", "cin": "HA154921", "fonction": "ANIMATEUR HSE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed2nlkdbc540", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ETTAOSSI Aymen", "cin": "HA200250", "fonction": "ANIMATEUR HSE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedj2h4xd9pdk", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "EN-NOURY Bilal", "cin": "M631195", "fonction": "ANIMATEUR HSE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedn7djluu4iz", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "GUENDOUL Youssef", "cin": "AE93262", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed13vvye347x", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL HAMIDI Ahmed", "cin": "WA143640", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedye9ww6l1kz", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ELHAJIBI Abdelmajid", "cin": "M638873", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seeddfpj8bp73p", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOUSBAA Abdelhaq", "cin": "HA184959", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed9v33agyj30", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "KALHI Aziz", "cin": "H437304", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed683n5yrdz6", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "KREIMI Ahmed", "cin": "G234699", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedozb5i1lfuc", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "TAJI Omar", "cin": "Y326457", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed2stnwoyebn", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "JAJAA Said", "cin": "HH201773", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedffuh7a53of", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "FILAL Mohamed", "cin": "HH152852", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedc25xft5nhb", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "AIT EL HAJ Hassan", "cin": "N78818", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedbmk4j5whrn", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ABOUKINANE El mehdi", "cin": "M563241", "fonction": "CHAUDRONNIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedw6dat19vqo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ETTOURI Mohammed", "cin": "WA62556", "fonction": "CHAUFFEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedfoy4qki7nl", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "SERNOU Miloud", "cin": "H229674", "fonction": "CHEF CHANTIER", "of": "OF2853", "date_visite": "2025-10-03", "date_prochaine_visite": "2026-10-03", "id": "seedcgi5tfwux6", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL AMARI Lhoucine", "cin": "HA177338", "fonction": "CHEF DE GROUPE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedmwdrl5jxb7", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ENNACIRI Lekbir", "cin": "QA52376", "fonction": "CHEF DE GROUPE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedw8tjj8mbp1", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ESSABERY Chouaib", "cin": "M585592", "fonction": "CHEF DE GROUPE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed23mezpl5zk", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ENNOUARY Mohammed", "cin": "HA102151", "fonction": "CHEF DE GROUPE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedukwj21ufqh", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "HABBOUT Hakim", "cin": "Z556201", "fonction": "CHEF DE GROUPE SOUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedgqs5hwltno", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "SAAIDI Abdelilah", "cin": "QA153379", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "date_visite": "2025-11-04", "date_prochaine_visite": "2026-11-04", "id": "seed7zbgdflc79", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "KHALDOUN Abdallah", "cin": "MA14649", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedxdxp7fcxot", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "MOUROU Hassan", "cin": "Y277902", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed7gp5v4u6kq", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "HAITOUF Assal", "cin": "G482537", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed0ujxk4f0hf", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ZAIRI Okacha", "cin": "Q193714", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seeds5j0bbvmjs", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "HAJJIYA Mounir", "cin": "T95563", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedfndjaos4jy", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "ERAHOUI Zouhair", "cin": "IB158902", "fonction": "CHEF D'EQUIPE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed7ffibpiavw", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "AZZOUZ Younes", "cin": "BJ281145", "fonction": "CHEF D'EQUIPE ECHAFAUDAGE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedg6i38c8xs7", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "MACHKOUR Toufik", "cin": "Z485091", "fonction": "CHEF D'EQUIPE ECHAFAUDAGE", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seedqy0i6f8zho", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL MANIAR Said", "cin": "M94547", "fonction": "CHEF D'EQUIPE SOUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed3aqptnf2x2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BENELOUALD Hicham", "cin": "M277554", "fonction": "CHEF D'EQUIPE SOUDEUR", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed9x4hlzyl5n", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "RIM Badr", "cin": "C968267", "fonction": "CHEF ELECTRICIEN", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedl5wv8n53ve", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ESSALHI Mhammed", "cin": "M444176", "fonction": "CHEF MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedhea463zfr6", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ELHARMOULI Abdellah", "cin": "H699338", "fonction": "CONTRÔLE QUALITÉ", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedgey4odcue8", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "TAHIRI Mohamed", "cin": "V317618", "fonction": "COORDINATEUR HSE ", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedyngtk70ubo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ES-SATTAR Abdessamad", "cin": "T195522", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "2025-05-13", "date_prochaine_visite": "2026-05-13", "id": "seednlwwnd046n", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ADAIME Soufiane", "cin": "HH169350", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedxyo65g5avw", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BELEKEHAL Abdellatif", "cin": "H492287", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seedzjzhmaq81g", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BENHAJJOU Outman", "cin": "EA205954", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seedbdiu1d3x9e", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "DEHAICHE Abdellah", "cin": "H240900", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedd55j6q5wj3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BARDI Mohammed", "cin": "M543456", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed35nquvsvdv", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "LABZIOUI Khalifa", "cin": "Y196739", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedx10xc0aqyy", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "HAMS Said", "cin": "H408894", "fonction": "ECHAFAUDEUR", "of": "OF2853", "date_visite": "2026-04-13", "date_prochaine_visite": "2027-04-13", "id": "seedvaiyepxm3i", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "TABALI Driss", "cin": "H274577", "fonction": "ELECTRICIEN", "of": "OF2853", "date_visite": "2025-06-10", "date_prochaine_visite": "2026-06-10", "id": "seedgcqxwqhmul", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ES-SEQALLY Abdellah", "cin": "MD28959", "fonction": "ELECTRICIEN", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedslreh4z9dh", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ER RAHALI Aicha", "cin": "HH58010", "fonction": "FEMME DE MENAGE", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seedmvwybqitpf", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "NOCEIR Ayoub", "cin": "MC268499", "fonction": "GEOMETRE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seeds4hiq3lisy", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "SABRI Hakim", "cin": "HA131402", "fonction": "GRUTIER", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seedzsrt5r5geq", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "OUCHRIF Youssef", "cin": "IC33907", "fonction": "GRUTIER", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed3ahvqczibm", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "SABIRI Brahim", "cin": "BK207166", "fonction": "GRUTIER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed9qrrojl2rk", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ANBAOUY Rida", "cin": "EE711785", "fonction": "INFIRMIER", "of": "OF2853", "date_visite": "2025-11-04", "date_prochaine_visite": "2026-11-04", "id": "seedn9ixuswpmb", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "BENHABIBI Jamal", "cin": "Y457641", "fonction": "INGÉNIEUR TRAVAUX", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedt3uleqxayg", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "FAKHCHI Mohammed", "cin": "H633769", "fonction": "MAGASINIER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedbv1hxnvyh2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "FATTAH Hamza", "cin": "HA205517", "fonction": "MANŒUVRE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seediz0sgrysam", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "DOUMY Tarik", "cin": "HA111384", "fonction": "MECANICIEN D'ENTRETIEN", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedrkk7d85w8n", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EN-NASERY Hassan", "cin": "MC253541", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed15azfegz2v", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "KHADIR Rachid", "cin": "EA161021", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedwrdrrqmx4d", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOURGAD Adil", "cin": "EA134569", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "2025-11-04", "date_prochaine_visite": "2026-11-04", "id": "seedinib9thb9y", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "RHALEM El mahdi", "cin": "EA141257", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedrk82fl5iav", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ELAMINE Youssef", "cin": "MC283788", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedppy57djbkw", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL BARKA RACHID", "cin": "M275325", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedo9x5jjjn39", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "MAOUELAYNIN Hassan", "cin": "SH174089", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedgvdpny5jj5", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BOUASRIA Mohamed", "cin": "GN248847", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedhw2l3op5be", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "HADDAD Said", "cin": "HA213261", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedm82zgyg19a", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "HAFID Noureddine", "cin": "MC306545", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedjyt67wx16b", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "CHOUINA Reda", "cin": "HH72085", "fonction": "MEULEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedijjho4y2ey", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "BENZITI Smail", "cin": "H400022", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed4rftq3rhk6", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ZIMAOUY Issam", "cin": "MA83078", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed4pyr0vsc2t", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ZAIM Mohamed", "cin": "HA13088", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seedkgefdyakuo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL ABRIDI Essaid", "cin": "H191830", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed5fbabk0iud", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "NNAJIMI Mohammed", "cin": "H310947", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "2025-01-03", "date_prochaine_visite": "2026-01-03", "id": "seedcamuyl9i7y", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "TAKNI Sif-eddine", "cin": "H706491", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seed67kzzos64n", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "SASAA Abdeslam", "cin": "H115006", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedpirsqea0la", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "GHALEB Abderrahim", "cin": "HA158371", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedp5dnlo5gxp", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "HAMAR-ERRAS Redouane", "cin": "HA114564", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seednfnx64uc6t", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ID BOUTAJER Hicham", "cin": "JC495812", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedmv1bjznu18", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "SALMOUNI Abdelali", "cin": "MD41732", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedcfo82l6otu", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "MAKHLOUF Mourad", "cin": "M471415", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed0qgyz4qjvk", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "CHAGOUTNI Younes", "cin": "D565160", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedy0r0y1lfpu", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ZOURKAN Mouadh", "cin": "MC307693", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed453mw7ai01", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ESSALHI Abderrachid", "cin": "M686007", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedoo0nskscc3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "AYAD Atik", "cin": "M372035", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seeddxe6kaajwi", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "FAKIHA Achraf", "cin": "M664220", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedwuot0rfpe2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "EL AMRI Tariq", "cin": "GA141219", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedlubrxqxip7", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ESSABIR Jilali", "cin": "MA146755", "fonction": "MONTEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedzkb43xe9y0", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "SADIQ Yassine", "cin": "WA186558", "fonction": "OPERATEUR MANITOU", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seeduchwpieih0", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ALLAOUI Hamza", "cin": "VA134805", "fonction": "PEINTRE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedfkd8zh7vvy", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL MIRHITI Ahmed Amine", "cin": "BK628418", "fonction": "PRÉPARATEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed6x5ffxjihs", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "MOUNTADAR Ismail", "cin": "HA182325", "fonction": "PRÉPARATEUR", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seed66nys8jbcn", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ELHOMTI Omar", "cin": "MC296159", "fonction": "PRÉPARATEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedybwvs8hnb1", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL HADEF Amine", "cin": "HH72940", "fonction": "PROJECT CONTROLLER", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed6u6bjoljve", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "BOUCHAALA Ahmed", "cin": "CD244186", "fonction": "RESPONSABLE HSE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedpu7axmff3v", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "JAOUAD Mouad", "cin": "BH490564", "fonction": "RESPONSABLE QA PROJET", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed77ix23rndo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "HAFIANE Abdellah", "cin": "M550573", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedtpatxqbla4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ET THAQAFI Abdelkarim", "cin": "M513118", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed2il5mpdi2b", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BENLMTOUNI Otmane", "cin": "SH127170", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seeddxfzry3rlg", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "SMOUNI Hicham", "cin": "GY22687", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "2026-04-11", "date_prochaine_visite": "2027-04-11", "id": "seedckkmbp7u8b", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ALAMI Mehdi", "cin": "G668183", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "2026-04-11", "date_prochaine_visite": "2027-04-11", "id": "seed7tyaeounej", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ROUANI Mohamed", "cin": "GN136480", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "2026-04-11", "date_prochaine_visite": "2027-04-11", "id": "seedetsffupuck", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "HABCHANE Youssef", "cin": "BJ215028", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "2026-04-20", "date_prochaine_visite": "2027-04-20", "id": "seedel6zuvmiyg", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EL BOURIMI Mohammed", "cin": "C614875", "fonction": "SOUDEUR", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed1ltb0ya8p6", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ATARI Abdelmajid", "cin": "HA167533", "fonction": "SOUDEUR EE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seed6nfyipzbb5", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ARROUBI Said", "cin": "T189390", "fonction": "SOUDEUR EE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seediyc39toek4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ZENDI Youness", "cin": "M614121", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedriir6eiqq0", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "MAHIR Nabil", "cin": "WA202738", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedsweh2ki1bo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "HANNANE Driss", "cin": "GA93670", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedsrgpk8vq5o", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOUMLIH Zouhair", "cin": "HA208238", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seeds4mp33y4ho", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "MOUJAHID Driss", "cin": "H154635", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seed2qs6aoa4m3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "NADIR Mustapha", "cin": "JT7909", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedoz0fy9j2tk", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "ATMANI El mustapha", "cin": "VA99597", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedx3a6p3k8q6", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL YAMANI  Abdelmajid", "cin": "I352369", "fonction": "SOUDEUR MIG", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedriafnf4ead", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ENNAJI Tariq", "cin": "H491242", "fonction": "SOUDEUR TIG", "of": "OF2853", "date_visite": "2025-11-03", "date_prochaine_visite": "2026-11-03", "id": "seedaoc2lfrxx3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BENELKHOU Otman", "cin": "HA110319", "fonction": "SOUDEUR TIG", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedvw8e0v40lr", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "ELHAOUA Abdelhanin", "cin": "GN145308", "fonction": "SOUDEUR TIG", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seediv9zdg6hbg", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "IYAR Abdelmajid", "cin": "MC210592", "fonction": "SOUDEUR TIG", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedpgkuch5a0r", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "TBATOU Rahal", "cin": "Y367009", "fonction": "SOUDEUR TIG", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seed4askieeyql", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "LAABAB Youness", "cin": "HA99772", "fonction": "SOUDEUR TIG", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedxzbojmkty3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "MELLAH Yassine", "cin": "WA163610", "fonction": "SUPERVISEUR HSE", "of": "OF2853", "date_visite": "", "date_prochaine_visite": "", "id": "seedvzcfacf7me", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "NOQRA Soufiane", "cin": "HA194600", "fonction": "SUPERVISEUR HSE", "of": "OF2853", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedj71r3owc8n", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "FOKRAOUI Hatim", "cin": "BH594191", "fonction": "AGENT ADMINISTRATIF", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedf690qix6qb", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "BENNAJMA Jalal", "cin": "H488565", "fonction": "AGENT ADMINISTRATIF", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedqwls8fivk8", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EN-NASIRY Salaheddine", "cin": "HA225523", "fonction": "AMBULANCIER", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedtaui7iy4q4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL ABBASSI Mohamed", "cin": "HA242314", "fonction": "ANIMATEUR HSE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedy9jfm03rci", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "HORMI Driss", "cin": "M669215", "fonction": "ANIMATEUR HSE", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedmm8m7qd8y2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "AKRIM Driss", "cin": "H200846", "fonction": "CHAUDRONNIER", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedfvs79frzhe", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "KRIM Ahmed", "cin": "MA99412", "fonction": "CHAUDRONNIER", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedc5pfh7omaf", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BENCHEMSY El mostafa", "cin": "M579736", "fonction": "CHAUFFEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedyj37q5c4p3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "HARIS Hicham", "cin": "H320289", "fonction": "CHEF DE GROUPE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seeddmkijoxmpm", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "AKHACHIOU Mohamed", "cin": "GN33485", "fonction": "CHEF D'EQUIPE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed698lgqhjbo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "DIHAJI Abdellatif", "cin": "M376372", "fonction": "CHEF D'EQUIPE ECHAFAUDAGE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedg06eu73cu6", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ID BOUTAJER Mohammed", "cin": "JC452475", "fonction": "CHEF MONTEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedl7z14h4o8p", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BELAMRI Abdellatif", "cin": "M498188", "fonction": "CHEF MONTEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedor4cu5i9zb", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "BENNAFI Abdelilah", "cin": "M284074", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedm02do827qd", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ENNEDDAM Azeddine", "cin": "M502402", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedaed5irj36h", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "KACIMI Adil", "cin": "T286548", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seed15fm2zs4fj", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "KHADRAOUI Abdellah", "cin": "M527480", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedgbwj0x23yg", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "AAJIB El mehdi", "cin": "HA89151", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedkjwqe2sxkn", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "HAKIM Hafid", "cin": "H507501", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedev1xup66qc", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOUZA Mohamed", "cin": "GM176212", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedcf51wpto43", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "CHEMAA Abdelkoddous", "cin": "HA178841", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedp2sq425hu7", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "LAMTOUL Said", "cin": "M537081", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedpy27ssrf7z", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "GHALLAB Hamdouny", "cin": "M377266", "fonction": "ECHAFAUDEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seed4bcq81v79f", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "BADR Jamal", "cin": "GA103748", "fonction": "ELECTRICIEN", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedqc5w0wjare", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EL HASSINE Amine", "cin": "MD9167", "fonction": "GEOMETRE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed23fyrem87e", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ATTIF Ibrahim", "cin": "V127916", "fonction": "GRUTIER", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedvcijs35nd5", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "LASSABA Kamal", "cin": "H434036", "fonction": "GRUTIER", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed2i7ip33f7f", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL ARJIOUI Abdelillah", "cin": "AE142004", "fonction": "HR BUSINESS PARTNER", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedp66da9hplm", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOUCHAIRA Abdeladim", "cin": "EE642994", "fonction": "INFIRMIER", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedw2q9na559a", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "SHAIMED Hicham", "cin": "MC302536", "fonction": "INGÉNIEUR TRAVAUX", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedk300x1jmku", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "LAMLIOUI Abdelhakim", "cin": "M561179", "fonction": "INSPECTEUR ÉCHAFAUDAGE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed7jbc5w2wng", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "RMILI Abdelhak", "cin": "H174744", "fonction": "MAGASINIER", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedz2ekiu7ehn", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "BEL HADJ Ayoub", "cin": "Z667745", "fonction": "MEULEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedhcdh6r6kz4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL HABTI Mohamed", "cin": "GN235035", "fonction": "MEULEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed9sr9mppthi", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "RABBAA Younes", "cin": "M721106", "fonction": "MEULEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedti8mbj3gsz", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "SAISSI-HASSANI Bouchaib", "cin": "M219641", "fonction": "MONTEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedwrcr5u6wo8", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BOUROUMINE Said", "cin": "X133885", "fonction": "MONTEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed7mczwusk4p", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ECHTIOUI Jaouad", "cin": "D539246", "fonction": "OPERATEUR MANITOU", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedv5eybm8rlv", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "GLAIBI Oussama", "cin": "HH306707", "fonction": "OPERATEUR NACELLE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedd2rpx2c2wr", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "MACHMACH Adil", "cin": "WA274930", "fonction": "PRÉPARATEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedz3io0b37y9", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "FATMI Mohammed", "cin": "HA252240", "fonction": "PRÉPARATEUR", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedu3gk13zfmz", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "MOUNTASSIM Oussama", "cin": "BF2124", "fonction": "PRÉPARATEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seed8qcjo2o7vi", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "KROUDI Abdellatif", "cin": "Y441624", "fonction": "RESPONSABLE PARC", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedwuwb87nm7g", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "LAZRAK Fouad", "cin": "M436824", "fonction": "RESPONSABLE QA/QC PROJET", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedidagpo0dd3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "EL RMILI Slimane", "cin": "GN133117", "fonction": "SOUDEUR", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedol4432nyg2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EL FAQUIR Abdelhak", "cin": "WB149697", "fonction": "SOUDEUR ", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seed8lznz8xn4c", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ELGHAZOUANY Rachid", "cin": "M627034", "fonction": "SOUDEUR MIG", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedgdpn253t25", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "MAHIR Jawad", "cin": "WB150480", "fonction": "SOUDEUR MIG", "of": "OF2873", "date_visite": "", "date_prochaine_visite": "", "id": "seedt5lthphlt1", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "SADIF El mahdi", "cin": "HA163427", "fonction": "SUPERVISEUR HSE", "of": "OF2873", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed2yvphzsx6l", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "MOURAD Youssef", "cin": "HA110506", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seeddw9p25kzpy", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "TOUTI Marouane", "cin": "TA89528", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedxdokbdvtui", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "RAFIQOU Abdelmounim", "cin": "HA149746", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedabtyvvldmo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "KANFOUH Mohamed", "cin": "BE724768", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedkmxlpe33wh", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL AZHARY Morad", "cin": "MC190677", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedha8qy87629", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "FRIHAT Driss", "cin": "G332600", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed43fr4w6yd3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "HARMACH Omar", "cin": "GN25402", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedbnsf8f9hrq", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "SELLAMI Hassan", "cin": "W199952", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed61n2cxwvxq", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "OUANNASS Kamal", "cin": "MC251513", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedbi38kgousc", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "JABBOURI Rachid", "cin": "G394664", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seeds5y2z4t1g2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "AKHTAB Abdelilah", "cin": "BB14516", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed7oil3pkoum", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "AMIMI Mohamed", "cin": "BJ200726", "fonction": "CHAUDRONNIER", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedcue46vaxi3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ZIKRI Abderrahim", "cin": "MC118525", "fonction": "CHEF DE GROUPE", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed8ukbzdj5jr", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL-GHAZOUANI Azeddine", "cin": "GM138447", "fonction": "CHEF DE GROUPE", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedk9hwijbze4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ROMANI Abdeljalil", "cin": "QA150430", "fonction": "CHEF DE GROUPE", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedzq58r06pw9", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "BOUTAKOURTE Mohamed", "cin": "H316476", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedgd3ztuingv", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL MASMOUDI Bouchaib", "cin": "M257229", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed29oebeezk4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "LASMAK Ismail", "cin": "GA126683", "fonction": "CHEF D'EQUIPE", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedbrnnrpx1y7", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "MENGADI SAID", "cin": "M330659", "fonction": "CHEF D'EQUIPE SOUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed75h85oz0ml", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "NAIM Said", "cin": "V272901", "fonction": "CHEF MONTEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed12ap9xd4yo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "BAR RHOUT Rabie", "cin": "T184095", "fonction": "CONTRÔLE QUALITÉ", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedwec5w152ho", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "SGUINE Abdelkabir", "cin": "M701233", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seeddv9lkh7ns4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ZEBDI Abderahim", "cin": "MC192065", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedx7vzyzuus2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EL GHAYATI Hamid", "cin": "GM164607", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedneqzckv26z", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "ABOULAFYAH Yassine", "cin": "MC248351", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedetucfkq65m", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "DABOUZA Abde lhafid", "cin": "LB182921", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedpc8zs9snpg", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "MAATALLAH Abderrahim", "cin": "JB363588", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedxiuyxhyuwg", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "EL-HADRI Mustapha", "cin": "GK144420", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed8c7zq37jav", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ERFIG Abdelaziz", "cin": "HA106796", "fonction": "ECHAFAUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed7karyix7n0", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "MOURCHID Said", "cin": "MA135468", "fonction": "MECANICIEN D'ENTRETIEN", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seeda6ywet0r3j", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "KABIBA Ayoub", "cin": "MC230822", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed21k58xmmli", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "EZZARHOUNI Jaouad", "cin": "GA96251", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedhdy7te70ad", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EL BOUANANI Zakaria", "cin": "MC278387", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedm3761kc0e5", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "RAOUDI Kamal", "cin": "HA179408", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedwqtxdt7g68", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "CHTIOUI Younesse", "cin": "ID88436", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed1sgqyimmbo", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "SABAR Abdelatif", "cin": "ID89330", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedgccrq6ge83", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "AYOUB ZARHROUR", "cin": "HH187030", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed7vd5hpv6i1", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "DERDOURI Ayoub", "cin": "SH207750", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedhzymt3brd0", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BOURHIL Ayoub", "cin": "M547742", "fonction": "MEULEUR", "of": "OF2885", "date_visite": "2026-03-09", "date_prochaine_visite": "2027-03-09", "id": "seedoxet5a8sfd", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "LAAFOU Amine", "cin": "HA204840", "fonction": "MONTEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedrv13h7k8ym", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ETTOURI Karim", "cin": "M698545", "fonction": "MONTEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed5ev58elyyc", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ELHAITI Abderrahim", "cin": "M470905", "fonction": "MONTEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedyrco1cpqkp", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "JEDDOUR Ayoub", "cin": "HA196412", "fonction": "MONTEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedv7umxt69x2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL MAZOUZI Youssef", "cin": "HA231807", "fonction": "MONTEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed0v3p6q8t17", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL MAHDAOUY Abdelilah", "cin": "QA49421", "fonction": "RESPONSABLE HSE", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedwhnl0y9yu1", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "BADDI Abdeslam", "cin": "GN25054", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedmpehmdmb9q", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "HATBI Abdelfattah", "cin": "M349122", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedvgscqsmmhp", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "BELFNOUNE Anasse", "cin": "WA285877", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedq4p115xut3", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "EL FEN Mourad", "cin": "GN213246", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedmn80rrxlmu", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "GREICH Zakaria", "cin": "MC176808", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedo5dbpevohi", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "EL HADDADI Youssef", "cin": "MC179614", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seeds21bz5tyob", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "ZEFFANE Moussa", "cin": "M302341", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedryn7ry0455", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "RIM Abderrahim", "cin": "GN110144", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedbf0rm12cp5", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "ANATI Jaouad", "cin": "BB2367", "fonction": "SOUDEUR", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed0wqv66d0a4", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EN-NASERY Abdelilah", "cin": "MC289028", "fonction": "SOUDEUR ", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed006ur1y6bx", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GS", "nom": "ET TOURI Abdelaziz", "cin": "M377293", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedqo3c1a5ieh", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "NEJJAM Hicham", "cin": "GN94549", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seed66mygevqub", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "EL AOUD Mourad", "cin": "MC146765", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedzw1xdereyz", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "RADI Achraf", "cin": "X377982", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedgueo63hi7s", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "NAJEM Youness", "cin": "WA150497", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedk8faiz3nvc", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M", "nom": "EL HAYDARY Rachid", "cin": "GJ3861", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedrtuyp9fxit", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "BOUZAROUATA Mustapha", "cin": "GN193772", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedvy32fxvgp2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "GC", "nom": "OILI ALLAH Abdelkarim", "cin": "HA138024", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seedmr94l8btb2", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "M ", "nom": "BOUATRA Brahim", "cin": "M485606", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed9xpss3se5y", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "ATTI Aziz", "cin": "QA49420", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedizpa7fnhhq", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "SCIF", "nom": "EL AMRI Adil", "cin": "GA153381", "fonction": "SOUDEUR MIG", "of": "OF2885", "date_visite": "", "date_prochaine_visite": "", "id": "seedfbsbk3zojy", "created_at": "2026-08-19T00:00:00.000Z"}, {"contrat": "G", "nom": "OUZAID Omar", "cin": "D532575", "fonction": "SUPERVISEUR HSE", "of": "OF2885", "date_visite": "2026-04-17", "date_prochaine_visite": "2027-04-17", "id": "seed2rc25vttp0", "created_at": "2026-08-19T00:00:00.000Z"}], "hse": [{"date": "2026-01-22", "nom": "JAJAA Said", "fonction": "Chaudronnier", "sexe": "H", "type": "AT (accident travail)", "location": "Montage des bac Laayoun", "resume": "Lors de la pose des tôles, l’opérateur a exercé une traction excessive sur le tirfor. La poignée a rebondi et l’a heurté au visage, provoquant une blessure.", "consequences": "Blessure corporelle – Plaie au visage avec arrêt de travail de 2 jours.", "cause_directe": "Traction excessive sur le tirfor provoquant le rebond de la poignée.", "mesures": "Rappel des consignes de sécurité relatives à l’utilisation du tirfor.\nFormation / sensibilisation sur les bonnes pratiques de traction sans force excessive.\nVérification systématique de l’état du tirfor avant utilisation.\nSupervision renforcée lors des opérations de pose des tôles.", "pilote": "Responsable HSE projet / Chef dééquipe", "date_cloture": "2026-02-24", "statut": "Clôturé", "efficace": "Oui", "remarques": "Un contrôle périodique sera mis en place par le service HSE pour s’assurer de l’efficacité des mesures correctives et éviter toute répétition de l’incident.", "id": "seedia7fs9qjt1", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-01-23", "nom": "JAMAL HEBRI", "fonction": "Animateur HSE", "sexe": "H", "type": "AT (accident travail)", "location": "PROJET JLS JORF LASFAR", "resume": "M. Jamal Hibri a été victime d’un accident suite à une glissade du pied sur une palette en bois utilisée comme passage d’accès, installée sur un sol humide et boueux. La palette en bois, en mauvais état, s’est cassée au moment où il a posé le pied dessus, entraînant une torsion du pied et provoquant une fracture au niveau du pied gauche.", "consequences": "Fracture au niveau du pied gauche avec arrêt de travail de 60 jours.", "cause_directe": "Perte d’équilibre de l’opérateur suite à l’utilisation d’un moyen d’accès non conforme (palette en bois) sur un sol humide et instable, entraînant une chute.", "mesures": "Supprimer immédiatement toutes les palettes en bois utilisées comme passages \nMettre en œuvre une inspection quotidienne des accès et cheminements \nInstaller une signalisation claire des chemins piétons autorisés \nSensibiliser le personnel aux risques de glissade et chutes de plain-pied \nElaboration d’une procédure relative aux accès temporaires", "pilote": "Responsable HSE projet / Chef de chantier", "date_cloture": "2026-01-31", "statut": "Clôturé", "efficace": "Oui", "remarques": "", "id": "seednhff795sir", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-04-17", "nom": "GREICH Mouad", "fonction": "Meuleur", "sexe": "H", "type": "AT (accident travail)", "location": "MPH-OSBL-MZINDA", "resume": "Lors des travaux réalisés d’évacuation, un déchet \nmétallique (disques, chute électrode…etc)\ncontenu dans un sac plastique placé en hauteur au \nniveau du Bac TANK AAR06 s’est détaché et \ntombé par le haut, atteignant un employé au \nniveau de l’épaule droit.\nD’après l’observation :\n-Des matériaux/déchets sont stockés ou \nsuspendus en hauteur de manière non sécurisée\n-Le sac visible est mal fixé et exposé au risque de \nchute\n-L’employé se trouvait en dessous de la zone de \nl’evacuation", "consequences": "Douleurs au niveau de \nl’épaule\nObservation médecin :\n- Traumatisme épaule droit\n- Son état de santé nécessite un arrêt de travail \nde dix jours", "cause_directe": "Non-respect des procédures de stockage en hauteur et insuffisance de l’organisation du chantier (gestion des déchets)", "mesures": "Suspension immédiate des travaux sur place jusqu’à l’élimination du danger\nEvacuation la victime vers l’infirmerie \nEvaluation l’état de la victime par l’infirmerie\nEvacuation la victime vers l’hôpital \nSensibilisation l’équipe sur les risques lié aux évacuations des matériels en hauteur \nEvacuation du Bache BOTAKOURT \nPartager l’information d’évacuation des déchets réaliser par la grue", "pilote": "Responsable HSE projet / Chef de chantier", "date_cloture": "2026-04-18", "statut": "Clôturé", "efficace": "Oui", "remarques": "", "id": "seedasfbo2ufhr", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-04-25", "nom": "EL HAMIDI Ahmed", "fonction": "Meuleur", "sexe": "H", "type": "Incident", "location": "MPH-OSBL-MZINDA", "resume": "Un départ de feu s’est produit lors de travaux de soudage d’anneaux effectués sur une tôle métallique (virole) située au niveau du PA Tank. L’incident serait dû aux étincelles générées par le soudage, qui ont probablement atteint des matériaux inflammables à proximité (plastique, bâche d’emballage ou autres éléments combustibles).\nLes mesures de prévention n’ont pas été entièrement respectées (absence d’évacuation des matières combustibles entre les viroles, nettoyage préalable insuffisant, absence d’arrosage ou de surveillance \nrenforcée). Aucune de ces dispositions ne semble avoir été mise en place avant l’intervention, ce qui a favorisé le départ de feu.\nL’incendie a pu être maîtrisé rapidement, sans dommages corporels ni matériels. Toutefois, cet incident souligne la nécessité de respecter strictement les procédures de sécurité lors de travaux à chaud, notamment en environnement sensible", "consequences": "R.A.S", "cause_directe": "Un manque de mise en œuvre ou de respect des procédures de sécurité liées aux travaux à chaud, dû à une insuffisance de supervision.", "mesures": "Avertissement verbale adressé au chef d’équipe et aux deux employés & Sensibilisation \nPlanification une réunion ‘’ pour clarifier les points’’\nSensibilisation l’effectif au thème Hot work \nNettoyage entre les véroles avant la soudure des anneaux", "pilote": "Responsable HSE projet / Chef de chantier/ Chef Projet", "date_cloture": "2026-04-28", "statut": "Clôturé", "efficace": "Oui", "remarques": "", "id": "seedzbbz4zs3or", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-07-07", "nom": "ARROUBI SAID", "fonction": "Soudeur", "sexe": "H", "type": "Incident", "location": "MPH-OSBL-MZINDA", "resume": "Lors d'une opération d'ajustement d'une tôle à 8 \nmètres de hauteur, un carré de calage des broches / \nChicago, non fixé, a été heurté par la tôle manœuvrée \npar l'équipe de montage. Le carré est tombé d'une \nhauteur de 2 mètres et a frappé le casque du soudeur \n(ou est tombé à proximité). Le soudeur est indemne \ngrâce à son équipement de protection individuelle, \nmais l'incident révèle un défaut de coordination et de \nrespect des consignes de fixation. \nTémoignage des monteurs : \nLors de l'opération d'ajustement de la tôle, ils n'ont \npas vu le carré, étant concentrés sur l'ajustement. \nNB : la distance entre les monteurs et les soudeurs \nétait de 2 mètres en hauteur et 2 mètres en largeur. \nTémoignage des soudeurs : \nLes opérateurs n’ont pas remarqué le déplacement \nde l’équipe de montage, étant concentrés sur \nl’opération de soudage. Ils ont uniquement entendu les \ncoups de marteau provenant de la zone de travail. \nÀ la suite de l'investigation menée sur le terrain, \naucune trace de frappe n'a été relevée sur le casque de \nla victime. \nAvis médical : absence d'anomalie décelable à \nl'examen (3 jours de repos)", "consequences": "R.A.S", "cause_directe": "Erreur de la part du chaudronnier, qui n'a pas fixé le carré, en raison de l'absence d'une étape de fixation des carrés par point chaud dans le mode opératoire, ainsi un manque de formation côté \nconstruction.", "mesures": "Suspension des travaux immédiate \nEvaluation l’état de la victime en hauteur par l’infirmier \nEvacuation de la victime en hauteur vers le sol à l’aide d’une grue mobile\nEvacuation de la victime vers l’infirmerie à l’aide de \nl’ambulance  \nDeuxième évaluation de l’état de la victime par l’infirmier  \nEvacuation de la victime vers l’hôpital\nInvestigations Avec les témoins \nSensibilisation l’équipe à la coactivité et à l’importance de soudage des carrés ou fer plate \nAvertissement verbale au chef d’équipe et aux chaudronniers  \nMise à jour du mode opératoire et des analyses de risques \nArrangement et organisation des postes de travail", "pilote": "Responsable HSE projet / Chef de chantier/ Chef Projet", "date_cloture": "2026-07-13", "statut": "Clôturé", "efficace": "Oui", "remarques": "", "id": "seed03kn05e0tj", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-07-08", "nom": "MOHAMMED BOUZA", "fonction": "Echafaudeur", "sexe": "H", "type": "Incident", "location": "SAP Ligne A /MPH", "resume": "Le 08/07/2026 à 10h30, lors des travaux de montage \nd'échafaudage au niveau du Cold Reheat, Exchanger – \nTrain A / SAP, le monteur d'échafaudage \nMOHAMMED BOUZA s'est accidentellement frappé le \ndoigt avec un marteau lors de l'installation d’un moise \nd'échafaudage. L'accident s'est produit en présence du \nchef d'équipe DIHAJI ABDELATIF.  \nLe blessé a été immédiatement pris en charge par \nl'infirmier du chantier afin de recevoir les premiers \nsoins. Après examen, il a été évacué vers l'hôpital pour \nvérifier l'absence de fracture et procéder à la suture de la \nplaie.  \nSelon les constatations de l'équipe HSE, la victime \nportait correctement tous les équipements de protection \nindividuelle (EPI) requis au moment de l'accident", "consequences": "Blessure au doigt de la main gauche lors de l'utilisation d'un marteau pendant le montage d’un \nmoise d'échafaudage.", "cause_directe": "Non-respect et non-appliqué de la méthode de travail sécurisée lors de l'utilisation du marteau, ayant \nentraîné le positionnement de la main dans la zone d'impact", "mesures": "_Sensibilisation de tous les monteurs d'échafaudage sur les risques liés à l'utilisation des outils à main             _Réalisation d'un Tool Box Talk (TBT) sur la prévention des \nblessures aux mains.                                                     _Renforcement de la supervision pendant les travaux de montage .                                                                                           _ Vérification systématique du bon positionnement des mains avant toute opération de fixation.                         _Contrôle quotidien de l'état des outils manuels avant utilisation                                                                               _Autorisation de reprise du travail uniquement après avis médical favorable.                                                                 _Sensibilisation de l'équipe SCIF sur les risques liés à l'utilisation des outils à main et à la prévention des blessures aux doigts.                                                          _Rappel de l'importance de maintenir un comportement", "pilote": "Responsable HSE", "date_cloture": "2026-07-09", "statut": "Clôturé", "efficace": "Oui", "remarques": "", "id": "seed34oje6yset", "created_at": "2026-08-19T00:00:00.000Z"}, {"date": "2026-07-10", "nom": "AYOUB \nJEDDOUR", "fonction": "Monteur", "sexe": "H", "type": "Incident", "location": "SAP Ligne A /MPH", "resume": "Le 10/07/2026 à 17h00, lors des travaux d'accostage au \nniveau de SAP Train A, le collaborateur AYOUB \nJEDDOUR utilisait un marteau pour frapper sur un Chicago \nafin de réaliser une opération de fixation. \nAu moment de la frappe, la tête métallique du marteau s'est \ndésolidarisée du manche. Sous l'effet du mouvement, la main \ngauche du collaborateur a heurté le Chicago, provoquant une \nblessure au niveau du dos de la main gauche. \nLa victime a été immédiatement prise en charge par les \nsecours du chantier, puis évacuée vers l'infirmerie avant son \ntransfert vers un établissement de soins pour les examens et \nles traitements nécessaires. \nL'outil concerné a été immédiatement retiré du service à titre \nconservatoire, et une vérification des marteaux similaires a \nété engagée.", "consequences": "Blessure à la main gauche lors d'une opération de frappe à l'aide d'un marteau.", "cause_directe": "Défaillance technique imprévisible du marteau (détachement de la tête métallique), sans anomalie \nvisible avant son utilisation.", "mesures": "Retrait immédiat du marteau défectueux du chantier", "pilote": "Responsable HSE", "date_cloture": "2026-07-10", "statut": "Clôturé", "efficace": "Oui", "remarques": "", "id": "seed0ldor3arfc", "created_at": "2026-08-19T00:00:00.000Z"}]};
+
+let DATA = { personnel: [], rh: [], absences: [], visites: [], hse: [] };
+let FILTER_STATE = {
+  personnel:{q:'',of:''}, rh:{q:''}, absences:{q:''}, visites:{q:'',statut:''}, hse:{q:'',statut:''}
+};
+let EDIT_ID = { personnel:null, rh:null, absences:null, visites:null, hse:null };
+
+function uid(){ return 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function fmtDate(d){
+  if(!d) return '—';
+  try{
+    const dt = new Date(d);
+    if(isNaN(dt)) return d;
+    return dt.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+  }catch(e){ return d; }
+}
+function daysBetween(a,b){
+  const A = new Date(a), B = new Date(b);
+  return Math.round((B-A)/(1000*60*60*24));
+}
+function addOneYear(dateStr){
+  if(!dateStr) return '';
+  const d = new Date(dateStr);
+  if(isNaN(d.getTime())) return '';
+  d.setFullYear(d.getFullYear()+1);
+  return d.toISOString().slice(0,10);
+}
+function normalizeVisiteRecord(rec){
+  // règle métier : une visite médicale est valable 1 an à partir de la date de visite
+  if(rec.date_visite && !rec.date_prochaine_visite){
+    rec.date_prochaine_visite = addOneYear(rec.date_visite);
+  }
+  return rec;
+}
+function normalizeOF(s){
+  return String(s||'').replace(/\s+/g,'').toUpperCase();
+}
+function countAbsencesForRH(date, of){
+  if(!date || !of) return 0;
+  const nof = normalizeOF(of);
+  return DATA.absences.filter(a => a.date===date && normalizeOF(a.of)===nof).length;
+}
+
+/* =========================================================================
+   COMPATIBILITÉ HORS CLAUDE (GitHub Pages, ouverture locale du fichier)
+   Si l'API window.storage de Claude n'est pas disponible, on la remplace
+   par un stockage local au navigateur (localStorage) : les données sont
+   alors persistantes sur CET ordinateur/navigateur, mais ne sont plus
+   partagées automatiquement entre plusieurs personnes.
+   ========================================================================= */
+const USING_LOCAL_FALLBACK = (typeof window.storage === 'undefined' || !window.storage);
+if(USING_LOCAL_FALLBACK){
+  const LS_PREFIX = 'mzinda_suivi_chantier__';
+  window.storage = {
+    async get(key, shared){
+      const raw = window.localStorage.getItem(LS_PREFIX + key);
+      if(raw === null) throw new Error('Clé introuvable: ' + key);
+      return { key, value: raw, shared };
+    },
+    async set(key, value, shared){
+      window.localStorage.setItem(LS_PREFIX + key, value);
+      return { key, value, shared };
+    },
+    async delete(key, shared){
+      window.localStorage.removeItem(LS_PREFIX + key);
+      return { key, deleted: true, shared };
+    },
+    async list(prefix, shared){
+      const keys = Object.keys(window.localStorage)
+        .filter(k => k.startsWith(LS_PREFIX + (prefix||'')))
+        .map(k => k.slice(LS_PREFIX.length));
+      return { keys, prefix, shared };
+    },
+  };
+}
+
+function storageAvailable(){
+  return typeof window !== 'undefined' && !!window.storage && typeof window.storage.get === 'function';
+}
+
+let STORAGE_WARNED = false;
+function warnStorageUnavailable(){
+  if(STORAGE_WARNED) return;
+  STORAGE_WARNED = true;
+  try{
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#b5432e;color:#fff;padding:10px 16px;font-family:sans-serif;font-size:13px;text-align:center;z-index:9999;';
+    bar.textContent = "Stockage indisponible dans cette fenêtre : les données restent affichées mais ne seront pas sauvegardées.";
+    const closeBtn = document.createElement('span');
+    closeBtn.textContent = ' ✕';
+    closeBtn.style.cssText = 'cursor:pointer;margin-left:10px;font-weight:bold;';
+    closeBtn.onclick = () => bar.remove();
+    bar.appendChild(closeBtn);
+    document.body.appendChild(bar);
+  }catch(e){ /* no-op */ }
+}
+
+function noteLocalFallback(){
+  try{
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#2f6fed;color:#fff;padding:9px 16px;font-family:sans-serif;font-size:12.5px;text-align:center;z-index:9999;';
+    bar.textContent = "Mode autonome : les données sont enregistrées uniquement sur ce navigateur (pas partagées entre plusieurs personnes).";
+    const closeBtn = document.createElement('span');
+    closeBtn.textContent = ' ✕';
+    closeBtn.style.cssText = 'cursor:pointer;margin-left:10px;font-weight:bold;';
+    closeBtn.onclick = () => bar.remove();
+    bar.appendChild(closeBtn);
+    document.body.appendChild(bar);
+  }catch(e){ /* no-op */ }
+}
+
+async function loadAll(){
+  if(!storageAvailable()){
+    warnStorageUnavailable();
+    for(const mod of Object.keys(SEED_DATA)){ DATA[mod] = SEED_DATA[mod]; }
+    return;
+  }
+
+  // vérifie si les données de départ (extraites des fichiers Excel) ont déjà été chargées
+  let alreadySeeded = false;
+  try{
+    const flag = await window.storage.get('mzinda:seeded', true);
+    alreadySeeded = !!(flag && flag.value === 'true');
+  }catch(e){
+    alreadySeeded = false;
+  }
+
+  for(const mod of Object.keys(STORE_KEYS)){
+    try{
+      const res = await window.storage.get(STORE_KEYS[mod], true);
+      DATA[mod] = res && res.value ? JSON.parse(res.value) : [];
+    }catch(e){
+      DATA[mod] = [];
+    }
+  }
+
+  if(!alreadySeeded){
+    // premier lancement : on précharge les données extraites de vos fichiers Excel
+    for(const mod of Object.keys(SEED_DATA)){
+      if(!DATA[mod] || DATA[mod].length === 0){
+        DATA[mod] = SEED_DATA[mod];
+      }
+    }
+    DATA.visites.forEach(normalizeVisiteRecord); // sécurité : garantit visite +1 an même si absent du fichier source
+    for(const mod of Object.keys(STORE_KEYS)){ await persist(mod); }
+    try{ await window.storage.set('mzinda:seeded', 'true', true); }catch(e){ /* no-op */ }
+  }
+}
+async function persist(mod){
+  if(!storageAvailable()){
+    warnStorageUnavailable();
+    return;
+  }
+  try{
+    await window.storage.set(STORE_KEYS[mod], JSON.stringify(DATA[mod]), true);
+  }catch(e){
+    console.error('Erreur de sauvegarde', mod, e);
+    warnStorageUnavailable();
+  }
+}
+
+/* =========================================================================
+   FIELD CONFIGS
+   ========================================================================= */
+const FIELDS = {
+  personnel: [
+    {key:'contrat', label:'Contrat', type:'select', options:['GC','GS','G','SCIF','M','CDI','CDD','Intérim'], required:true},
+    {key:'nom', label:'Nom & Prénom', type:'text', required:true},
+    {key:'cin', label:'CIN', type:'text'},
+    {key:'fonction', label:'Fonction', type:'text', required:true},
+    {key:'of', label:'OF', type:'text', required:true, placeholder:'ex: OF2853'},
+    {key:'shift', label:'Shift', type:'select', options:['Jour','Nuit']},
+    {key:'remarques', label:'Remarques', type:'text', wide:true},
+  ],
+  rh: [
+    {key:'date', label:'Date', type:'date', required:true},
+    {key:'hrbp', label:'HRBP', type:'text'},
+    {key:'site', label:'Site', type:'text', default:'Mzinda'},
+    {key:'of', label:'Projet / OF', type:'text', required:true},
+    {key:'agent_administratif', label:'Agent administratif', type:'text'},
+    {key:'prevu', label:'Prévu', type:'number'},
+    {key:'presence_nuit', label:'Présence nuit', type:'number'},
+    {key:'presence_jour', label:'Présence jour', type:'number'},
+    {key:'absence', label:'Absence (lié au module Absences)', type:'number'},
+    {key:'retard', label:'Retard', type:'number'},
+    {key:'arret_projet', label:'Arrêt au projet', type:'number'},
+    {key:'acces_bloques', label:'Accès bloqués', type:'number'},
+    {key:'transfert_plus', label:'Transfert +', type:'number'},
+    {key:'transfert_moins', label:'Transfert -', type:'number'},
+    {key:'nv_recrue', label:'Nv. recrue', type:'number'},
+    {key:'stc', label:'STC', type:'number'},
+    {key:'commentaire', label:'Commentaire', type:'text', wide:true},
+  ],
+  absences: [
+    {key:'date', label:'Date', type:'date', required:true},
+    {key:'nom', label:'Nom & Prénom', type:'personnel-select', required:true},
+    {key:'of', label:'OF', type:'text'},
+    {key:'fonction', label:'Fonction', type:'text'},
+    {key:'type', label:'Type', type:'select', options:['Justifiée','Injustifiée','Maladie','Congé','Permission','Accident']},
+    {key:'motif', label:'Motif', type:'text', wide:true},
+    {key:'date_retour', label:'Retour prévu', type:'date'},
+  ],
+  visites: [
+    {key:'contrat', label:'Contrat', type:'select', options:['GC','GS','G','SCIF','M','CDI','CDD','Intérim']},
+    {key:'nom', label:'Nom & Prénom', type:'personnel-select', required:true},
+    {key:'cin', label:'CIN', type:'text'},
+    {key:'fonction', label:'Fonction', type:'text'},
+    {key:'of', label:'OF', type:'text'},
+    {key:'date_visite', label:'Date visite', type:'date'},
+    {key:'date_prochaine_visite', label:'Date prochaine visite (auto = visite +1 an)', type:'date'},
+  ],
+  hse: [
+    {key:'date', label:'Date', type:'date', required:true},
+    {key:'nom', label:'Nom & Prénom', type:'text', required:true},
+    {key:'fonction', label:'Fonction', type:'text'},
+    {key:'sexe', label:'H/F', type:'select', options:['H','F']},
+    {key:'type', label:'Type', type:'select', options:['PS (presque-accident)','Incident','AT (accident travail)']},
+    {key:'location', label:'Lieu', type:'text'},
+    {key:'resume', label:'Résumé des évènements', type:'textarea', wide:true},
+    {key:'consequences', label:'Conséquences', type:'text', wide:true},
+    {key:'cause_directe', label:'Cause directe', type:'text', wide:true},
+    {key:'mesures', label:"Mesures / plan d'action", type:'textarea', wide:true},
+    {key:'pilote', label:'Pilote', type:'text'},
+    {key:'date_cloture', label:'Date de clôture', type:'date'},
+    {key:'statut', label:'Statut', type:'select', options:['En cours','Clôturé']},
+    {key:'efficace', label:'Efficace', type:'select', options:['En attente','Oui','Non']},
+    {key:'remarques', label:'Remarques', type:'text', wide:true},
+  ],
+};
+
+/* =========================================================================
+   FORM RENDERING
+   ========================================================================= */
+function openForm(mod, id){
+  EDIT_ID[mod] = id || null;
+  const panel = document.getElementById('form-'+mod);
+  const record = id ? DATA[mod].find(r=>r.id===id) : null;
+  const fields = FIELDS[mod];
+
+  let html = `<div class="formgrid">`;
+  fields.forEach(f=>{
+    const val = record ? (record[f.key] ?? '') : (f.default ?? '');
+    const wideClass = f.wide ? ' wide' : '';
+    html += `<div class="field${wideClass}"><label>${f.label}${f.required?' *':''}</label>`;
+    if(f.type === 'select'){
+      html += `<select data-field="${f.key}">`;
+      html += `<option value=""></option>`;
+      f.options.forEach(o=>{
+        html += `<option value="${o}" ${val===o?'selected':''}>${o}</option>`;
+      });
+      html += `</select>`;
+    } else if(f.type === 'personnel-select'){
+      const sortedPersonnel = [...DATA.personnel].sort((a,b)=> (a.nom||'').localeCompare(b.nom||''));
+      html += `<select data-field="${f.key}">`;
+      html += `<option value="">— Choisir dans la liste du personnel —</option>`;
+      sortedPersonnel.forEach(p=>{
+        const label = `${p.nom || '(sans nom)'}${p.of ? ' — ' + p.of : ''}${p.fonction ? ' · ' + p.fonction : ''}`;
+        html += `<option value="${p.nom}" data-of="${p.of||''}" data-fonction="${p.fonction||''}" data-cin="${p.cin||''}" data-contrat="${p.contrat||''}" ${val===p.nom?'selected':''}>${label}</option>`;
+      });
+      if(val && !sortedPersonnel.some(p=>p.nom===val)){
+        html += `<option value="${val}" selected>${val} (hors liste)</option>`;
+      }
+      html += `</select>`;
+    } else if(f.type === 'textarea'){
+      html += `<textarea data-field="${f.key}" placeholder="${f.placeholder||''}">${val}</textarea>`;
+    } else {
+      html += `<input type="${f.type}" data-field="${f.key}" value="${val}" placeholder="${f.placeholder||''}">`;
+    }
+    html += `</div>`;
+  });
+  html += `</div>`;
+  html += `<div class="form-actions">
+      <button class="btn" onclick="saveForm('${mod}')">${record ? 'Enregistrer les modifications' : 'Ajouter'}</button>
+      <button class="btn secondary" onclick="closeForm('${mod}')">Annuler</button>
+      ${record ? `<button class="btn danger" onclick="deleteRecord('${mod}','${id}')">Supprimer</button>` : ''}
+    </div>`;
+
+  panel.innerHTML = html;
+  panel.classList.add('open');
+  if(mod === 'visites'){
+    const dvInput = panel.querySelector('[data-field="date_visite"]');
+    const dpvInput = panel.querySelector('[data-field="date_prochaine_visite"]');
+    if(dvInput && dpvInput){
+      dvInput.addEventListener('change', ()=>{
+        if(!dpvInput.value && dvInput.value){
+          dpvInput.value = addOneYear(dvInput.value);
+        }
+      });
+    }
+  }
+  if(mod === 'absences'){
+    const nomSelect = panel.querySelector('[data-field="nom"]');
+    const ofInput = panel.querySelector('[data-field="of"]');
+    const fonctionInput = panel.querySelector('[data-field="fonction"]');
+    if(nomSelect){
+      nomSelect.addEventListener('change', ()=>{
+        const opt = nomSelect.selectedOptions[0];
+        if(opt && opt.dataset){
+          if(ofInput && opt.dataset.of) ofInput.value = opt.dataset.of;
+          if(fonctionInput && opt.dataset.fonction) fonctionInput.value = opt.dataset.fonction;
+        }
+      });
+    }
+  }
+  if(mod === 'visites'){
+    const nomSelect = panel.querySelector('[data-field="nom"]');
+    const ofInput = panel.querySelector('[data-field="of"]');
+    const fonctionInput = panel.querySelector('[data-field="fonction"]');
+    const cinInput = panel.querySelector('[data-field="cin"]');
+    const contratSelect = panel.querySelector('[data-field="contrat"]');
+    if(nomSelect){
+      nomSelect.addEventListener('change', ()=>{
+        const opt = nomSelect.selectedOptions[0];
+        if(opt && opt.dataset){
+          if(ofInput && opt.dataset.of) ofInput.value = opt.dataset.of;
+          if(fonctionInput && opt.dataset.fonction) fonctionInput.value = opt.dataset.fonction;
+          if(cinInput && opt.dataset.cin) cinInput.value = opt.dataset.cin;
+          if(contratSelect && opt.dataset.contrat) contratSelect.value = opt.dataset.contrat;
+        }
+      });
+    }
+  }
+  if(mod === 'rh'){
+    const dateInput = panel.querySelector('[data-field="date"]');
+    const ofInput = panel.querySelector('[data-field="of"]');
+    const prevuInput = panel.querySelector('[data-field="prevu"]');
+    const presJourInput = panel.querySelector('[data-field="presence_jour"]');
+    const presNuitInput = panel.querySelector('[data-field="presence_nuit"]');
+    const absenceInput = panel.querySelector('[data-field="absence"]');
+    if(dateInput && ofInput && absenceInput){
+      const computeLinkedRH = ()=>{
+        const of = ofInput.value, date = dateInput.value;
+        const ofPersonnel = DATA.personnel.filter(p => normalizeOF(p.of)===normalizeOF(of));
+        const absentNames = new Set(DATA.absences.filter(a=>a.date===date && normalizeOF(a.of)===normalizeOF(of)).map(a=>a.nom));
+        const nuitPersonnel = ofPersonnel.filter(p=>p.shift==='Nuit');
+        const jourPersonnel = ofPersonnel.filter(p=>p.shift!=='Nuit');
+        return {
+          prevu: ofPersonnel.length,
+          presence_jour: jourPersonnel.filter(p=>!absentNames.has(p.nom)).length,
+          presence_nuit: nuitPersonnel.filter(p=>!absentNames.has(p.nom)).length,
+          absence: ofPersonnel.filter(p=>absentNames.has(p.nom)).length,
+        };
+      };
+      const applyLinkedRH = ()=>{
+        const v = computeLinkedRH();
+        if(prevuInput) prevuInput.value = v.prevu;
+        if(presJourInput) presJourInput.value = v.presence_jour;
+        if(presNuitInput) presNuitInput.value = v.presence_nuit;
+        absenceInput.value = v.absence;
+      };
+
+      // bouton de synchronisation manuelle, toujours disponible (création ou modification)
+      const syncBtn = document.createElement('button');
+      syncBtn.type = 'button';
+      syncBtn.className = 'btn secondary small';
+      syncBtn.style.marginTop = '4px';
+      syncBtn.textContent = '🔄 Synchroniser (Personnel + Absences)';
+      syncBtn.title = 'Recalcule Prévu, Présence jour, Présence nuit et Absence à partir des modules Personnel et Absences pour cet OF et cette date';
+      syncBtn.onclick = applyLinkedRH;
+      absenceInput.insertAdjacentElement('afterend', syncBtn);
+
+      // pour une NOUVELLE ligne uniquement : auto-calcul en direct pour ne pas écraser un historique existant
+      if(!record){
+        const autoSync = ()=>{ if(dateInput.value && ofInput.value) applyLinkedRH(); };
+        dateInput.addEventListener('change', autoSync);
+        ofInput.addEventListener('change', autoSync);
+        ofInput.addEventListener('blur', autoSync);
+      }
+    }
+  }
+  panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function closeForm(mod){
+  document.getElementById('form-'+mod).classList.remove('open');
+  document.getElementById('form-'+mod).innerHTML = '';
+  EDIT_ID[mod] = null;
+}
+async function saveForm(mod){
+  const panel = document.getElementById('form-'+mod);
+  const inputs = panel.querySelectorAll('[data-field]');
+  const fields = FIELDS[mod];
+  const record = {};
+  let missing = [];
+  inputs.forEach(inp=>{
+    record[inp.dataset.field] = inp.value.trim();
+  });
+  fields.forEach(f=>{
+    if(f.required && !record[f.key]) missing.push(f.label);
+  });
+  if(missing.length){
+    alert('Champs obligatoires manquants : ' + missing.join(', '));
+    return;
+  }
+  if(mod === 'visites') normalizeVisiteRecord(record);
+  const id = EDIT_ID[mod];
+  if(id){
+    const idx = DATA[mod].findIndex(r=>r.id===id);
+    DATA[mod][idx] = {...DATA[mod][idx], ...record, updated_at: new Date().toISOString()};
+  } else {
+    record.id = uid();
+    record.created_at = new Date().toISOString();
+    DATA[mod].unshift(record);
+  }
+  await persist(mod);
+  closeForm(mod);
+  renderModule(mod);
+  renderDashboard();
+  populateOfFilter();
+}
+async function deleteRecord(mod, id){
+  if(!confirm('Supprimer cet enregistrement ?')) return;
+  DATA[mod] = DATA[mod].filter(r=>r.id!==id);
+  await persist(mod);
+  closeForm(mod);
+  renderModule(mod);
+  renderDashboard();
+  populateOfFilter();
+}
+
+/* =========================================================================
+   FILTERS
+   ========================================================================= */
+function applyFilter(mod, q){
+  FILTER_STATE[mod].q = q.toLowerCase();
+  renderModule(mod);
+}
+function applyOfFilter(mod, of){
+  FILTER_STATE[mod].of = of;
+  renderModule(mod);
+}
+function applyStatusFilter(mod, statut){
+  FILTER_STATE[mod].statut = statut;
+  renderModule(mod);
+}
+function populateOfFilter(){
+  const sel = document.getElementById('filter-personnel-of');
+  if(!sel) return;
+  const ofs = [...new Set(DATA.personnel.map(r=>r.of).filter(Boolean))].sort();
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Tous les OF</option>' + ofs.map(o=>`<option value="${o}">${o}</option>`).join('');
+  sel.value = current;
+}
+
+function matchesQuery(record, q){
+  if(!q) return true;
+  return Object.values(record).some(v => String(v||'').toLowerCase().includes(q));
+}
+function visiteStatus(rec){
+  if(!rec.date_prochaine_visite) return 'Renouveler';
+  const diff = daysBetween(todayStr(), rec.date_prochaine_visite); // jours restants avant la date de prochaine visite
+  return diff < 0 ? 'Renouveler' : 'Valable';
+}
+
+/* =========================================================================
+   TABLE RENDERING
+   ========================================================================= */
+function renderModule(mod){
+  if(mod==='personnel') renderPersonnel();
+  else if(mod==='rh') renderRH();
+  else if(mod==='absences') renderAbsences();
+  else if(mod==='visites') renderVisites();
+  else if(mod==='hse') renderHSE();
+
+  if(mod==='personnel' && document.getElementById('table-presence')){
+    renderPersonnelPresenceToday();
+  }
+  if(mod==='personnel' && document.getElementById('table-coverage')){
+    renderVisiteCoverage();
+  }
+}
+
+function emptyRow(colspan, label){
+  return `<tr><td colspan="${colspan}"><div class="empty-state"><div class="big">Aucune donnée</div>${label}</div></td></tr>`;
+}
+
+function renderPersonnel(){
+  const q = FILTER_STATE.personnel.q, ofF = FILTER_STATE.personnel.of;
+  let rows = DATA.personnel.filter(r => matchesQuery(r,q) && (!ofF || r.of===ofF));
+  document.getElementById('count-personnel').textContent = `${rows.length} / ${DATA.personnel.length} agents`;
+  let html = `<table><thead><tr>
+    <th>Nom &amp; Prénom</th><th>Contrat</th><th>CIN</th><th>Fonction</th><th>OF</th><th>Shift</th><th>Remarques</th><th></th>
+  </tr></thead><tbody>`;
+  if(!rows.length) html += emptyRow(8, 'Ajoutez le premier agent à la liste du personnel.');
+  rows.forEach(r=>{
+    html += `<tr>
+      <td>${r.nom||''}</td>
+      <td>${r.contrat||''}</td>
+      <td class="mono">${r.cin||''}</td>
+      <td>${r.fonction||''}</td>
+      <td><span class="of-tag">${r.of||''}</span></td>
+      <td>${r.shift||''}</td>
+      <td>${r.remarques||''}</td>
+      <td class="row-actions">
+        <button class="icon-btn" onclick="openForm('personnel','${r.id}')" title="Modifier">✎</button>
+        <button class="icon-btn del" onclick="deleteRecord('personnel','${r.id}')" title="Supprimer">✕</button>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('table-personnel').innerHTML = html;
+}
+
+function renderRH(){
+  const q = FILTER_STATE.rh.q;
+  let rows = DATA.rh.filter(r=>matchesQuery(r,q)).sort((a,b)=> (b.date||'').localeCompare(a.date||''));
+  document.getElementById('count-rh').textContent = `${rows.length} lignes`;
+  let html = `<table><thead><tr>
+    <th>Date</th><th>OF</th><th>HRBP</th><th>Agent admin.</th><th>Prévu</th><th>Prés. Jour</th><th>Prés. Nuit</th>
+    <th>Absence</th><th>Retard</th><th>Arrêt</th><th>Accès bloq.</th><th>Transf. +</th><th>Transf. -</th>
+    <th>Nv recrue</th><th>STC</th><th>Commentaire</th><th></th>
+  </tr></thead><tbody>`;
+  if(!rows.length) html += emptyRow(17, 'Ajoutez la première ligne de rapport RH quotidien.');
+  rows.forEach(r=>{
+    html += `<tr>
+      <td class="mono">${fmtDate(r.date)}</td>
+      <td><span class="of-tag">${r.of||''}</span></td>
+      <td>${r.hrbp||''}</td>
+      <td>${r.agent_administratif||''}</td>
+      <td>${r.prevu||0}</td>
+      <td>${r.presence_jour||0}</td>
+      <td>${r.presence_nuit||0}</td>
+      <td>${r.absence||0}</td>
+      <td>${r.retard||0}</td>
+      <td>${r.arret_projet||0}</td>
+      <td>${r.acces_bloques||0}</td>
+      <td>${r.transfert_plus||0}</td>
+      <td>${r.transfert_moins||0}</td>
+      <td>${r.nv_recrue||0}</td>
+      <td>${r.stc||0}</td>
+      <td>${r.commentaire||''}</td>
+      <td class="row-actions">
+        <button class="icon-btn" onclick="openForm('rh','${r.id}')" title="Modifier">✎</button>
+        <button class="icon-btn del" onclick="deleteRecord('rh','${r.id}')" title="Supprimer">✕</button>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('table-rh').innerHTML = html;
+}
+
+function renderAbsences(){
+  const q = FILTER_STATE.absences.q;
+  let rows = DATA.absences.filter(r=>matchesQuery(r,q)).sort((a,b)=> (b.date||'').localeCompare(a.date||''));
+  document.getElementById('count-absences').textContent = `${rows.length} absences`;
+  let html = `<table><thead><tr>
+    <th>Date</th><th>Nom</th><th>OF</th><th>Fonction</th><th>Type</th><th>Motif</th><th>Retour prévu</th><th></th>
+  </tr></thead><tbody>`;
+  if(!rows.length) html += emptyRow(8, 'Aucune absence enregistrée.');
+  rows.forEach(r=>{
+    const typeColor = {'Injustifiée':'red','Maladie':'amber','Accident':'red'}[r.type] || 'grey';
+    html += `<tr>
+      <td class="mono">${fmtDate(r.date)}</td>
+      <td>${r.nom||''}</td>
+      <td><span class="of-tag">${r.of||''}</span></td>
+      <td>${r.fonction||''}</td>
+      <td><span class="pill ${typeColor}">${r.type||'—'}</span></td>
+      <td>${r.motif||''}</td>
+      <td class="mono">${fmtDate(r.date_retour)}</td>
+      <td class="row-actions">
+        <button class="icon-btn" onclick="openForm('absences','${r.id}')" title="Modifier">✎</button>
+        <button class="icon-btn del" onclick="deleteRecord('absences','${r.id}')" title="Supprimer">✕</button>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('table-absences').innerHTML = html;
+  renderPersonnelPresenceToday();
+}
+
+function renderPersonnelPresenceToday(q){
+  const wrap = document.getElementById('table-presence');
+  if(!wrap) return;
+  const dateLabelEl = document.getElementById('presenceDateLabel');
+  if(dateLabelEl) dateLabelEl.textContent = fmtDate(todayStr());
+  const search = (q!==undefined ? q : (document.getElementById('presenceSearch')||{}).value || '').toLowerCase();
+
+  const absentNamesToday = new Set(DATA.absences.filter(a=>a.date===todayStr()).map(a=>a.nom));
+  let rows = [...DATA.personnel].sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  if(search){
+    rows = rows.filter(p => Object.values(p).some(v=>String(v||'').toLowerCase().includes(search)));
+  }
+
+  const presentCount = rows.filter(p=>!absentNamesToday.has(p.nom)).length;
+  const absentCount = rows.length - presentCount;
+
+  let html = `<table><thead><tr>
+    <th>Nom &amp; Prénom</th><th>Fonction</th><th>OF</th><th>Shift</th><th>Statut</th>
+  </tr></thead><tbody>`;
+  if(!rows.length) html += emptyRow(5, 'Aucun agent dans la liste du personnel.');
+  rows.forEach(p=>{
+    const absent = absentNamesToday.has(p.nom);
+    html += `<tr>
+      <td>${p.nom||''}</td>
+      <td>${p.fonction||''}</td>
+      <td><span class="of-tag">${p.of||''}</span></td>
+      <td>${p.shift||''}</td>
+      <td><span class="pill ${absent?'red':'green'}">${absent?'Absent':'Présent'}</span></td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+
+  const toggleBtn = document.getElementById('presenceToggleBtn');
+  if(toggleBtn) toggleBtn.title = `${presentCount} présent(s) / ${absentCount} absent(s)`;
+}
+
+function togglePresencePanel(){
+  const wrap = document.getElementById('table-presence');
+  const search = document.getElementById('presenceSearch');
+  const btn = document.getElementById('presenceToggleBtn');
+  const hidden = wrap.style.display === 'none';
+  wrap.style.display = hidden ? '' : 'none';
+  if(search) search.style.display = hidden ? '' : 'none';
+  btn.textContent = hidden ? 'Masquer' : 'Afficher';
+}
+
+function renderVisites(){
+  const q = FILTER_STATE.visites.q, statutF = FILTER_STATE.visites.statut;
+  let rows = DATA.visites.map(r=>({...r, _statut: visiteStatus(r)}))
+    .filter(r=>matchesQuery(r,q) && (!statutF || r._statut===statutF));
+  document.getElementById('count-visites').textContent = `${rows.length} / ${DATA.visites.length} dossiers`;
+  let html = `<table><thead><tr>
+    <th>Nom</th><th>Contrat</th><th>CIN</th><th>Fonction</th><th>OF</th><th>Date visite</th><th>Prochaine visite</th><th>Statut</th><th></th>
+  </tr></thead><tbody>`;
+  if(!rows.length) html += emptyRow(9, 'Ajoutez la première visite médicale.');
+  rows.forEach(r=>{
+    html += `<tr>
+      <td>${r.nom||''}</td>
+      <td>${r.contrat||''}</td>
+      <td class="mono">${r.cin||''}</td>
+      <td>${r.fonction||''}</td>
+      <td><span class="of-tag">${r.of||''}</span></td>
+      <td class="mono">${fmtDate(r.date_visite)}</td>
+      <td class="mono">${fmtDate(r.date_prochaine_visite)}</td>
+      <td><span class="pill ${r._statut==='Renouveler'?'red':'green'}">${r._statut}</span></td>
+      <td class="row-actions">
+        <button class="icon-btn" onclick="openForm('visites','${r.id}')" title="Modifier">✎</button>
+        <button class="icon-btn del" onclick="deleteRecord('visites','${r.id}')" title="Supprimer">✕</button>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('table-visites').innerHTML = html;
+  renderVisiteCoverage();
+}
+
+function getLatestVisiteForName(nom){
+  const matches = DATA.visites.filter(v => v.nom === nom && v.date_visite);
+  if(!matches.length) return DATA.visites.find(v => v.nom === nom) || null;
+  return matches.sort((a,b)=> (b.date_visite||'').localeCompare(a.date_visite||''))[0];
+}
+
+function renderVisiteCoverage(q){
+  const wrap = document.getElementById('table-coverage');
+  if(!wrap) return;
+  const search = (q!==undefined ? q : (document.getElementById('coverageSearch')||{}).value || '').toLowerCase();
+
+  let rows = [...DATA.personnel].sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  if(search){
+    rows = rows.filter(p => Object.values(p).some(v=>String(v||'').toLowerCase().includes(search)));
+  }
+
+  let html = `<table><thead><tr>
+    <th>Nom &amp; Prénom</th><th>Fonction</th><th>OF</th><th>Dernière visite</th><th>Prochaine visite</th><th>Statut</th>
+  </tr></thead><tbody>`;
+  if(!rows.length) html += emptyRow(6, 'Aucun agent dans la liste du personnel.');
+  rows.forEach(p=>{
+    const v = getLatestVisiteForName(p.nom);
+    const statut = v ? visiteStatus(v) : 'Renouveler';
+    const dv = v ? v.date_visite : '';
+    const dpv = v ? v.date_prochaine_visite : '';
+    html += `<tr>
+      <td>${p.nom||''}</td>
+      <td>${p.fonction||''}</td>
+      <td><span class="of-tag">${p.of||''}</span></td>
+      <td class="mono">${dv ? fmtDate(dv) : '—'}</td>
+      <td class="mono">${dpv ? fmtDate(dpv) : '—'}</td>
+      <td><span class="pill ${statut==='Renouveler'?'red':'green'}">${v ? statut : 'Aucune visite'}</span></td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+}
+
+function toggleCoveragePanel(){
+  const wrap = document.getElementById('table-coverage');
+  const search = document.getElementById('coverageSearch');
+  const btn = document.getElementById('coverageToggleBtn');
+  const hidden = wrap.style.display === 'none';
+  wrap.style.display = hidden ? '' : 'none';
+  if(search) search.style.display = hidden ? '' : 'none';
+  btn.textContent = hidden ? 'Masquer' : 'Afficher';
+}
+
+function renderHSE(){
+  const q = FILTER_STATE.hse.q, statutF = FILTER_STATE.hse.statut;
+  let rows = DATA.hse.filter(r=>matchesQuery(r,q) && (!statutF || r.statut===statutF))
+    .sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  document.getElementById('count-hse').textContent = `${rows.length} évènements`;
+  let html = `<table><thead><tr>
+    <th>Date</th><th>Nom</th><th>Fonction</th><th>Type</th><th>Lieu</th><th>Cause directe</th>
+    <th>Pilote</th><th>Statut</th><th>Efficace</th><th></th>
+  </tr></thead><tbody>`;
+  if(!rows.length) html += emptyRow(10, 'Aucun incident ni accident enregistré.');
+  rows.forEach(r=>{
+    html += `<tr>
+      <td class="mono">${fmtDate(r.date)}</td>
+      <td>${r.nom||''}</td>
+      <td>${r.fonction||''}</td>
+      <td>${r.type||''}</td>
+      <td>${r.location||''}</td>
+      <td>${r.cause_directe||''}</td>
+      <td>${r.pilote||''}</td>
+      <td><span class="pill ${r.statut==='Clôturé'?'green':'amber'}">${r.statut||'En cours'}</span></td>
+      <td><span class="pill ${r.efficace==='Oui'?'green':(r.efficace==='Non'?'red':'grey')}">${r.efficace||'—'}</span></td>
+      <td class="row-actions">
+        <button class="icon-btn" onclick="openForm('hse','${r.id}')" title="Modifier">✎</button>
+        <button class="icon-btn del" onclick="deleteRecord('hse','${r.id}')" title="Supprimer">✕</button>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('table-hse').innerHTML = html;
+}
+
+/* =========================================================================
+   DASHBOARD
+   ========================================================================= */
+function computeDashboardKPIs(){
+  const totalPersonnel = DATA.personnel.length;
+  const ofSet = new Set(DATA.personnel.map(r=>r.of).filter(Boolean));
+
+  const absentsAujourdhui = DATA.absences.filter(r=>r.date===todayStr()).length;
+  const effectifPresent = Math.max(0, totalPersonnel - absentsAujourdhui);
+
+  // taux de présence en temps réel = effectif présent / effectif total (personnel + absences du jour),
+  // plutôt que de dépendre d'une ancienne ligne de Rapport RH qui peut dater de plusieurs jours
+  const tauxPresence = totalPersonnel > 0 ? Math.round((effectifPresent / totalPersonnel) * 100) : null;
+
+  // indicateur secondaire : dernier relevé RH déclaratif (peut différer du temps réel s'il date d'un autre jour)
+  let tauxPresenceRH = null, dateDernierRH = null;
+  if(DATA.rh.length){
+    dateDernierRH = DATA.rh.map(r=>r.date).filter(Boolean).sort().pop();
+    const todaysRH = DATA.rh.filter(r=>r.date===dateDernierRH);
+    const prevuRH = todaysRH.reduce((s,r)=>s+Number(r.prevu||0),0);
+    const presentsRH = todaysRH.reduce((s,r)=>s+Number(r.presence_jour||0)+Number(r.presence_nuit||0),0);
+    if(prevuRH>0) tauxPresenceRH = Math.round((presentsRH/prevuRH)*100);
+  }
+
+  const thisMonth = todayStr().slice(0,7);
+  const absMonth = DATA.absences.filter(r=>(r.date||'').startsWith(thisMonth)).length;
+
+  const personnelVisiteStatuses = DATA.personnel.map(p=>{
+    const v = getLatestVisiteForName(p.nom);
+    return v ? visiteStatus(v) : 'Renouveler';
+  });
+  const visitesValables = personnelVisiteStatuses.filter(s=>s==='Valable').length;
+  const visitesARenouveler = personnelVisiteStatuses.filter(s=>s==='Renouveler').length;
+
+  const hseOuverts = DATA.hse.filter(r=>r.statut!=='Clôturé').length;
+  const hseTotal = DATA.hse.length;
+  const atCount = DATA.hse.filter(r=>(r.type||'').startsWith('AT')).length;
+  const incidentCount = DATA.hse.filter(r=>(r.type||'')==='Incident').length;
+  const psCount = DATA.hse.filter(r=>(r.type||'').startsWith('PS')).length;
+
+  return {
+    totalPersonnel, ofCount: ofSet.size, absentsAujourdhui, effectifPresent, tauxPresence,
+    tauxPresenceRH, dateDernierRH,
+    absMonth, visitesValables, visitesARenouveler, hseOuverts, hseTotal, atCount, incidentCount, psCount,
+  };
+}
+
+function renderDashboard(){
+  const {
+    totalPersonnel, ofCount, absentsAujourdhui, effectifPresent, tauxPresence,
+    tauxPresenceRH, dateDernierRH,
+    absMonth, visitesValables, visitesARenouveler, hseOuverts, hseTotal, atCount, incidentCount, psCount,
+  } = computeDashboardKPIs();
+
+  document.getElementById('hdrEffectif').textContent = effectifPresent || '–';
+  document.getElementById('hdrPresence').textContent = tauxPresence!==null ? tauxPresence+'%' : '–';
+  document.getElementById('hdrIncidents').textContent = hseOuverts;
+  document.getElementById('hdrDate').textContent = fmtDate(todayStr());
+
+  const kpis = [
+    {v:effectifPresent, l:'Effectif présent (personnel − absents du jour)', c: absentsAujourdhui>0 ? 'warn' : 'ok'},
+    {v:totalPersonnel, l:'Effectif total (personnel)', c:''},
+    {v:absentsAujourdhui, l:"Absents aujourd'hui", c: absentsAujourdhui>0 ? 'warn' : ''},
+    {v:ofCount, l:"Nombre d'OF actifs", c:''},
+    {v: tauxPresence!==null ? tauxPresence+'%' : '—', l:'Taux de présence (temps réel)', c: tauxPresence!==null && tauxPresence<90 ? 'warn':'ok'},
+    {v: tauxPresenceRH!==null ? tauxPresenceRH+'%' : '—', l:`Taux de présence — relevé RH du ${dateDernierRH?fmtDate(dateDernierRH):'—'}`, c: ''},
+    {v:absMonth, l:'Absences ce mois-ci', c: absMonth>0?'warn':''},
+    {v:visitesValables, l:'Visites médicales valables', c: 'ok'},
+    {v:visitesARenouveler, l:'Visites médicales à renouveler', c: visitesARenouveler>0?'alert':'ok'},
+    {v:atCount, l:'Accidents du travail (AT)', c: atCount>0?'alert':'ok'},
+    {v:incidentCount, l:'Incidents', c: incidentCount>0?'warn':'ok'},
+    {v:psCount, l:'Presque-accidents (PS)', c: ''},
+    {v:`${hseOuverts} / ${hseTotal}`, l:'Évènements HSE en cours / total', c: hseOuverts>0?'alert':'ok'},
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k=>`
+    <div class="kpi ${k.c}">
+      <div class="v">${k.v}</div>
+      <div class="l">${k.l}</div>
+    </div>`).join('');
+
+  // bar by fonction
+  const byFonction = {};
+  DATA.personnel.forEach(r=>{
+    const f = r.fonction || 'Non renseigné';
+    byFonction[f] = (byFonction[f]||0)+1;
+  });
+  const fonctionEntries = Object.entries(byFonction).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const maxF = Math.max(1, ...fonctionEntries.map(e=>e[1]));
+  document.getElementById('barFonction').innerHTML = fonctionEntries.length ? fonctionEntries.map(([f,n])=>`
+    <div class="bar-row">
+      <div class="lbl">${f}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(n/maxF*100)}%"></div></div>
+      <div class="bar-num">${n}</div>
+    </div>`).join('') : '<p style="color:var(--text-dim);font-size:13px;">Aucune donnée de personnel.</p>';
+
+  // bar by OF
+  const byOF = {};
+  DATA.personnel.forEach(r=>{
+    const o = r.of || 'Non renseigné';
+    byOF[o] = (byOF[o]||0)+1;
+  });
+  const ofEntries = Object.entries(byOF).sort((a,b)=>b[1]-a[1]);
+  const maxO = Math.max(1, ...ofEntries.map(e=>e[1]));
+  document.getElementById('barOF').innerHTML = ofEntries.length ? ofEntries.map(([o,n])=>`
+    <div class="bar-row">
+      <div class="lbl mono">${o}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(n/maxO*100)};background:var(--amber);width:${(n/maxO*100)}%"></div></div>
+      <div class="bar-num">${n}</div>
+    </div>`).join('') : '<p style="color:var(--text-dim);font-size:13px;">Aucune donnée de personnel.</p>';
+}
+
+/* =========================================================================
+   IMPORT — Excel / CSV
+   ========================================================================= */
+const MODULE_LABELS = {
+  personnel: 'Personnel',
+  rh: 'Rapport RH quotidien',
+  absences: 'Absences',
+  visites: 'Visites médicales',
+  hse: 'HSE — Incidents / AT',
+};
+
+// synonymes utilisés pour proposer un mapping automatique des colonnes
+const FIELD_SYNONYMS = {
+  contrat: ['contrat'],
+  nom: ['nom & prenom','nom et prenom','nom prenom','nom','prenom'],
+  cin: ['cin'],
+  fonction: ['fonction'],
+  of: ['of','projet','n° of','chantier'],
+  shift: ['shift','poste','jour et nuit'],
+  remarques: ['remarque','commentaire'],
+  date: ['date'],
+  hrbp: ['hrbp'],
+  site: ['site'],
+  agent_administratif: ['agent administratif','agent'],
+  prevu: ['prevu'],
+  presence_nuit: ['presence nuit','presence  nuit'],
+  presence_jour: ['presence jour','presence jours'],
+  absence: ['absence'],
+  retard: ['retard'],
+  arret_projet: ['arret'],
+  acces_bloques: ['acces bloque'],
+  transfert_plus: ['transfert +','transfert plus'],
+  transfert_moins: ['transfert -','transfert moins'],
+  nv_recrue: ['nv recrue','nouvelle recrue','recrue'],
+  stc: ['stc'],
+  commentaire: ['commentaire'],
+  type: ['type','ps/ incident/at','ps incident at'],
+  motif: ['motif'],
+  date_retour: ['retour'],
+  date_visite: ['dte visiste','dte visite','date visite','date de visite'],
+  date_prochaine_visite: ['date prochaine','prochaine visite'],
+  sexe: ['h/f','sexe'],
+  location: ['location','lieu'],
+  resume: ['resume des evenements','resume','evenement'],
+  consequences: ['consequence'],
+  cause_directe: ['cause directe','cause'],
+  mesures: ["mesures a mettre en place",'mesure','plan d action','action'],
+  pilote: ['pilote'],
+  date_cloture: ['date de cloture','cloture'],
+  statut: ['statut','statue'],
+  efficace: ['efficace'],
+};
+
+function normalizeStr(s){
+  return String(s==null?'':s)
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,' ')
+    .trim();
+}
+
+let IMPORT = {
+  mod: null, step: 1, workbook: null, sheetName: null,
+  rows: [], headerRowIndex: 0, headers: [], mapping: {}, mode: 'replace',
+};
+
+function openImportModal(mod){
+  IMPORT = { mod, step: 1, workbook: null, sheetName: null, rows: [], headerRowIndex: 0, headers: [], mapping: {}, mode: 'replace' };
+  document.getElementById('importTitle').textContent = 'Importer — ' + MODULE_LABELS[mod];
+  document.getElementById('importModal').classList.add('open');
+  renderImportStep1();
+}
+function closeImportModal(){
+  document.getElementById('importModal').classList.remove('open');
+}
+
+function renderImportStep1(){
+  document.getElementById('importStepLabel').textContent = 'Étape 1 / 3 — Choisir le fichier';
+  document.getElementById('importBody').innerHTML = `
+    <div class="dropzone" onclick="document.getElementById('importFileInput').click()">
+      <div class="big">Cliquez pour choisir un fichier</div>
+      <div class="small">.xlsx, .xls ou .csv — les colonnes seront proposées automatiquement pour « ${MODULE_LABELS[IMPORT.mod]} »</div>
+      <input type="file" id="importFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleImportFile(event)">
+    </div>
+    <div id="importFileStatus" style="margin-top:14px;font-size:12.5px;color:var(--text-dim);"></div>
+  `;
+  document.getElementById('importFooter').innerHTML = `
+    <span class="count-tag">Les données existantes ne sont pas modifiées tant que vous n'avez pas confirmé.</span>
+    <button class="btn secondary" onclick="closeImportModal()">Annuler</button>
+  `;
+}
+
+function handleImportFile(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  document.getElementById('importFileStatus').textContent = 'Lecture de "' + file.name + '"…';
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      IMPORT.workbook = wb;
+      const sheetNames = wb.SheetNames.filter(sn=>{
+        const ws = wb.Sheets[sn];
+        const arr = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:false});
+        return arr.some(row => row.some(c => String(c).trim() !== ''));
+      });
+      IMPORT.sheetName = sheetNames[0] || wb.SheetNames[0];
+      IMPORT.availableSheets = sheetNames.length ? sheetNames : wb.SheetNames;
+      analyzeSheet();
+      renderImportStep2();
+    }catch(err){
+      console.error(err);
+      document.getElementById('importFileStatus').textContent = 'Impossible de lire ce fichier : ' + err.message;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function analyzeSheet(){
+  const ws = IMPORT.workbook.Sheets[IMPORT.sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:false});
+  IMPORT.rows = rows;
+  // deviner la ligne d'en-tête : parmi les 12 premières lignes, celle avec le plus de cellules texte non vides
+  let bestIdx = 0, bestScore = -1;
+  for(let i=0; i<Math.min(12, rows.length); i++){
+    const nonEmpty = rows[i].filter(c => String(c).trim() !== '').length;
+    if(nonEmpty > bestScore){ bestScore = nonEmpty; bestIdx = i; }
+  }
+  IMPORT.headerRowIndex = bestIdx;
+  IMPORT.headers = (rows[bestIdx]||[]).map(h => String(h||'').trim());
+  autoMapFields();
+}
+
+function autoMapFields(){
+  const fields = FIELDS[IMPORT.mod];
+  const normHeaders = IMPORT.headers.map(normalizeStr);
+  const used = new Set();
+  const mapping = {};
+  fields.forEach(f=>{
+    const syns = FIELD_SYNONYMS[f.key] || [normalizeStr(f.label)];
+    let bestCol = -1;
+    for(const syn of syns){
+      const normSyn = normalizeStr(syn);
+      for(let c=0; c<normHeaders.length; c++){
+        if(used.has(c)) continue;
+        const h = normHeaders[c];
+        if(!h) continue;
+        const isMatch = (h === normSyn) || h.includes(normSyn) || (h.length >= 3 && normSyn.includes(h));
+        if(isMatch){ bestCol = c; break; }
+      }
+      if(bestCol !== -1) break;
+    }
+    if(bestCol !== -1) used.add(bestCol);
+    mapping[f.key] = bestCol;
+  });
+  IMPORT.mapping = mapping;
+}
+
+function renderImportStep2(){
+  IMPORT.step = 2;
+  document.getElementById('importStepLabel').textContent = 'Étape 2 / 3 — Vérifier la correspondance des colonnes';
+  const fields = FIELDS[IMPORT.mod];
+  const sheetOptions = (IMPORT.availableSheets||[]).map(sn=>`<option value="${sn}" ${sn===IMPORT.sheetName?'selected':''}>${sn}</option>`).join('');
+  const colOptions = (extraHeaderIndex) => {
+    let opts = '<option value="-1">— ignorer —</option>';
+    IMPORT.headers.forEach((h,idx)=>{
+      opts += `<option value="${idx}" ${extraHeaderIndex===idx?'selected':''}>${h || '(colonne '+(idx+1)+')'}</option>`;
+    });
+    return opts;
+  };
+
+  let html = `
+    <div class="import-row">
+      <label>Feuille</label>
+      <select id="importSheetSelect" onchange="changeSheet(this.value)">${sheetOptions}</select>
+      <label style="min-width:auto;">Ligne d'en-tête</label>
+      <input type="number" id="importHeaderRow" min="1" value="${IMPORT.headerRowIndex+1}" style="width:60px" onchange="changeHeaderRow(this.value)">
+    </div>
+    <p style="font-size:12px;color:var(--text-dim);margin:0 0 10px 0;">Faites correspondre les colonnes de votre fichier aux champs de l'application. Les champs marqués <span class="req">*</span> sont recommandés.</p>
+    <div class="mapping-grid">`;
+  fields.forEach(f=>{
+    html += `<div class="mapping-item">
+      <div class="target">${f.label}${f.required?' <span class="req">*</span>':''}</div>
+      <select onchange="IMPORT.mapping['${f.key}']=parseInt(this.value); renderImportPreview();">${colOptions(IMPORT.mapping[f.key])}</select>
+    </div>`;
+  });
+  html += `</div><div class="preview-wrap" id="importPreviewWrap"></div>`;
+  document.getElementById('importBody').innerHTML = html;
+  renderImportPreview();
+
+  document.getElementById('importFooter').innerHTML = `
+    <div class="mode-toggle">
+      <label><input type="radio" name="importMode" value="replace" ${IMPORT.mode==='replace'?'checked':''} onchange="IMPORT.mode='replace'"> Remplacer les données existantes (recommandé)</label>
+      <label><input type="radio" name="importMode" value="append" ${IMPORT.mode==='append'?'checked':''} onchange="IMPORT.mode='append'"> Ajouter aux données existantes</label>
+    </div>
+    <div>
+      <button class="btn secondary" onclick="renderImportStep1()">◂ Retour</button>
+      <button class="btn amber" onclick="confirmImport()">Importer</button>
+    </div>
+  `;
+}
+
+function changeSheet(sn){
+  IMPORT.sheetName = sn;
+  analyzeSheet();
+  renderImportStep2();
+}
+function changeHeaderRow(v){
+  const idx = Math.max(0, parseInt(v,10)-1);
+  IMPORT.headerRowIndex = idx;
+  IMPORT.headers = (IMPORT.rows[idx]||[]).map(h=>String(h||'').trim());
+  autoMapFields();
+  renderImportStep2();
+}
+
+function extractImportRecords(){
+  const fields = FIELDS[IMPORT.mod];
+  const dataRows = IMPORT.rows.slice(IMPORT.headerRowIndex+1);
+  const records = [];
+  dataRows.forEach(row=>{
+    if(row.every(c => String(c).trim()==='')) return;
+    const rec = {};
+    fields.forEach(f=>{
+      const colIdx = IMPORT.mapping[f.key];
+      let val = (colIdx!==undefined && colIdx>=0) ? row[colIdx] : '';
+      if(val instanceof Date){
+        val = val.toISOString().slice(0,10);
+      } else if(f.type==='date' && val){
+        val = String(val).trim();
+      } else {
+        val = (val===undefined||val===null) ? '' : String(val).trim();
+      }
+      rec[f.key] = val;
+    });
+    if(Object.values(rec).some(v=>String(v).trim()!=='')) records.push(rec);
+  });
+  if(IMPORT.mod === 'visites') records.forEach(normalizeVisiteRecord);
+  return records;
+}
+
+function renderImportPreview(){
+  const records = extractImportRecords().slice(0,6);
+  const fields = FIELDS[IMPORT.mod];
+  let html = `<table><thead><tr>${fields.map(f=>`<th>${f.label}</th>`).join('')}</tr></thead><tbody>`;
+  if(!records.length){
+    html += `<tr><td colspan="${fields.length}" style="color:var(--text-dim);padding:14px;">Aucune ligne détectée avec ce mapping.</td></tr>`;
+  }
+  records.forEach(r=>{
+    html += `<tr>${fields.map(f=>`<td>${r[f.key]||''}</td>`).join('')}</tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('importPreviewWrap').innerHTML = html;
+}
+
+async function confirmImport(){
+  const records = extractImportRecords();
+  if(!records.length){
+    alert('Aucune ligne exploitable trouvée avec ce mapping.');
+    return;
+  }
+  records.forEach(r=>{
+    r.id = uid();
+    r.created_at = new Date().toISOString();
+  });
+  const mod = IMPORT.mod;
+  if(IMPORT.mode === 'replace'){
+    DATA[mod] = records;
+  } else {
+    DATA[mod] = records.concat(DATA[mod]);
+  }
+  await persist(mod);
+  renderModule(mod);
+  renderDashboard();
+  populateOfFilter();
+  renderImportStep3(records.length);
+}
+
+function renderImportStep3(count){
+  document.getElementById('importStepLabel').textContent = 'Étape 3 / 3 — Import terminé';
+  document.getElementById('importBody').innerHTML = `
+    <div class="import-summary">
+      <div class="num">${count}</div>
+      ligne(s) importée(s) dans « ${MODULE_LABELS[IMPORT.mod]} ».<br>
+      Les données sont déjà visibles dans le tableau et sauvegardées.
+    </div>
+  `;
+  document.getElementById('importFooter').innerHTML = `
+    <span></span>
+    <button class="btn amber" onclick="closeImportModal()">Terminer</button>
+  `;
+}
+
+/* =========================================================================
+   IMPORT GROUPÉ — plusieurs fichiers à la fois
+   ========================================================================= */
+let BULK = { files: [] };
+
+function readFileAsArrayBuffer(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = () => reject(new Error('Lecture impossible pour ' + file.name));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function analyzeSheetGeneric(workbook, sheetName){
+  const ws = workbook.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:false});
+  let bestIdx = 0, bestScore = -1;
+  for(let i=0; i<Math.min(12, rows.length); i++){
+    const nonEmpty = rows[i].filter(c => String(c).trim() !== '').length;
+    if(nonEmpty > bestScore){ bestScore = nonEmpty; bestIdx = i; }
+  }
+  const headers = (rows[bestIdx]||[]).map(h => String(h||'').trim());
+  return { rows, headerRowIndex: bestIdx, headers };
+}
+
+function autoMapFieldsGeneric(mod, headers){
+  const fields = FIELDS[mod];
+  const normHeaders = headers.map(normalizeStr);
+  const used = new Set();
+  const mapping = {};
+  fields.forEach(f=>{
+    const syns = FIELD_SYNONYMS[f.key] || [normalizeStr(f.label)];
+    let bestCol = -1;
+    for(const syn of syns){
+      const normSyn = normalizeStr(syn);
+      for(let c=0; c<normHeaders.length; c++){
+        if(used.has(c)) continue;
+        const h = normHeaders[c];
+        if(!h) continue;
+        const isMatch = (h === normSyn) || h.includes(normSyn) || (h.length >= 3 && normSyn.includes(h));
+        if(isMatch){ bestCol = c; break; }
+      }
+      if(bestCol !== -1) break;
+    }
+    if(bestCol !== -1) used.add(bestCol);
+    mapping[f.key] = bestCol;
+  });
+  return mapping;
+}
+
+function scoreModuleMatch(mod, headers){
+  const mapping = autoMapFieldsGeneric(mod, headers);
+  const fields = FIELDS[mod];
+  let matched = 0, maxPossible = 0, matchedCount = 0;
+  fields.forEach(f=>{
+    const w = f.required ? 2 : 1;
+    maxPossible += w;
+    if(mapping[f.key] !== -1){ matched += w; matchedCount++; }
+  });
+  return { fraction: maxPossible > 0 ? matched / maxPossible : 0, matchedCount };
+}
+
+function detectBestModule(headers){
+  let best = 'personnel', bestFraction = -1, bestCount = -1;
+  Object.keys(FIELDS).forEach(mod=>{
+    const { fraction, matchedCount } = scoreModuleMatch(mod, headers);
+    if(fraction > bestFraction || (fraction === bestFraction && matchedCount > bestCount)){
+      bestFraction = fraction; bestCount = matchedCount; best = mod;
+    }
+  });
+  return best;
+}
+
+function extractRecordsGeneric(mod, rows, headerRowIndex, mapping){
+  const fields = FIELDS[mod];
+  const dataRows = rows.slice(headerRowIndex+1);
+  const records = [];
+  dataRows.forEach(row=>{
+    if(row.every(c => String(c).trim()==='')) return;
+    const rec = {};
+    fields.forEach(f=>{
+      const colIdx = mapping[f.key];
+      let val = (colIdx!==undefined && colIdx>=0) ? row[colIdx] : '';
+      if(val instanceof Date){ val = val.toISOString().slice(0,10); }
+      else { val = (val===undefined||val===null) ? '' : String(val).trim(); }
+      rec[f.key] = val;
+    });
+    if(Object.values(rec).some(v=>String(v).trim()!=='')) records.push(rec);
+  });
+  if(mod === 'visites') records.forEach(normalizeVisiteRecord);
+  return records;
+}
+
+function openBulkImportModal(){
+  BULK = { files: [] };
+  document.getElementById('bulkImportModal').classList.add('open');
+  renderBulkStep1();
+}
+function closeBulkImportModal(){
+  document.getElementById('bulkImportModal').classList.remove('open');
+}
+
+function renderBulkStep1(){
+  document.getElementById('bulkStepLabel').textContent = 'Étape 1 / 2 — Choisir les fichiers';
+  document.getElementById('bulkBody').innerHTML = `
+    <div class="dropzone" onclick="document.getElementById('bulkFileInput').click()">
+      <div class="big">Cliquez pour choisir plusieurs fichiers</div>
+      <div class="small">.xlsx, .xls ou .csv — sélectionnez-les tous en une fois (Ctrl / Cmd + clic). Le module de chaque fichier est détecté automatiquement.</div>
+      <input type="file" id="bulkFileInput" accept=".xlsx,.xls,.csv" multiple style="display:none" onchange="handleBulkFiles(event)">
+    </div>
+    <div id="bulkStatus" style="margin-top:14px;font-size:12.5px;color:var(--text-dim);"></div>
+  `;
+  document.getElementById('bulkFooter').innerHTML = `
+    <span class="count-tag">Rien n'est modifié tant que vous n'avez pas confirmé à l'étape suivante.</span>
+    <button class="btn secondary" onclick="closeBulkImportModal()">Annuler</button>
+  `;
+}
+
+async function handleBulkFiles(evt){
+  const fileList = Array.from(evt.target.files || []);
+  if(!fileList.length) return;
+  const statusEl = document.getElementById('bulkStatus');
+  statusEl.textContent = `Lecture de ${fileList.length} fichier(s)…`;
+
+  const parsed = [];
+  for(const file of fileList){
+    try{
+      const buf = await readFileAsArrayBuffer(file);
+      const wb = XLSX.read(new Uint8Array(buf), {type:'array', cellDates:true});
+      const sheetNames = wb.SheetNames.filter(sn=>{
+        const arr = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, defval:'', raw:false});
+        return arr.some(row => row.some(c => String(c).trim() !== ''));
+      });
+      const sheetName = sheetNames[0] || wb.SheetNames[0];
+      const { rows, headerRowIndex, headers } = analyzeSheetGeneric(wb, sheetName);
+      const detectedMod = detectBestModule(headers);
+      const mapping = autoMapFieldsGeneric(detectedMod, headers);
+      const records = extractRecordsGeneric(detectedMod, rows, headerRowIndex, mapping);
+      parsed.push({
+        name: file.name, workbook: wb, sheetName, availableSheets: sheetNames.length?sheetNames:wb.SheetNames,
+        rows, headerRowIndex, headers, mod: detectedMod, mapping, recordCount: records.length, error: null,
+      });
+    }catch(err){
+      console.error(err);
+      parsed.push({ name: file.name, error: err.message, recordCount: 0 });
+    }
+  }
+  BULK.files = parsed;
+  renderBulkStep2();
+}
+
+function renderBulkStep2(){
+  document.getElementById('bulkStepLabel').textContent = 'Étape 2 / 2 — Vérifier avant confirmation';
+  const modOptions = (selected)=> Object.keys(MODULE_LABELS).map(m=>`<option value="${m}" ${m===selected?'selected':''}>${MODULE_LABELS[m]}</option>`).join('');
+
+  let rowsHtml = '';
+  BULK.files.forEach((f, idx)=>{
+    if(f.error){
+      rowsHtml += `<div class="mapping-item"><div class="target" style="color:var(--red);">${f.name}</div><div style="font-size:12.5px;color:var(--red);">Erreur : ${f.error}</div></div>`;
+      return;
+    }
+    rowsHtml += `<div class="mapping-item">
+      <div class="target">${f.name}</div>
+      <select onchange="changeBulkFileModule(${idx}, this.value)">${modOptions(f.mod)}</select>
+      <span class="count-tag" style="min-width:90px;">${f.recordCount} ligne(s)</span>
+    </div>`;
+  });
+
+  document.getElementById('bulkBody').innerHTML = `
+    <p style="font-size:12.5px;color:var(--text-dim);margin:0 0 10px 0;">Module détecté pour chaque fichier — corrigez si besoin. Le mapping des colonnes est automatique (identique à l'import simple).</p>
+    <div class="mapping-grid" style="grid-template-columns:1fr;">${rowsHtml}</div>
+  `;
+
+  document.getElementById('bulkFooter').innerHTML = `
+    <div class="mode-toggle">
+      <label><input type="radio" name="bulkMode" value="replace" checked onchange="BULK.mode='replace'"> Remplacer les données de chaque module concerné</label>
+      <label><input type="radio" name="bulkMode" value="append" onchange="BULK.mode='append'"> Ajouter aux données existantes</label>
+    </div>
+    <div>
+      <button class="btn secondary" onclick="renderBulkStep1()">◂ Retour</button>
+      <button class="btn amber" onclick="confirmBulkImport()">Actualiser ${BULK.files.filter(f=>!f.error).length} fichier(s)</button>
+    </div>
+  `;
+  BULK.mode = BULK.mode || 'replace';
+}
+
+function changeBulkFileModule(idx, mod){
+  const f = BULK.files[idx];
+  f.mod = mod;
+  f.mapping = autoMapFieldsGeneric(mod, f.headers);
+  f.recordCount = extractRecordsGeneric(mod, f.rows, f.headerRowIndex, f.mapping).length;
+  renderBulkStep2();
+}
+
+async function confirmBulkImport(){
+  const recordsByModule = {};
+  BULK.files.forEach(f=>{
+    if(f.error) return;
+    const records = extractRecordsGeneric(f.mod, f.rows, f.headerRowIndex, f.mapping);
+    records.forEach(r=>{ r.id = uid(); r.created_at = new Date().toISOString(); });
+    if(!recordsByModule[f.mod]) recordsByModule[f.mod] = [];
+    recordsByModule[f.mod] = recordsByModule[f.mod].concat(records);
+  });
+
+  const summary = [];
+  for(const mod of Object.keys(recordsByModule)){
+    const newRecords = recordsByModule[mod];
+    if(BULK.mode === 'replace'){
+      DATA[mod] = newRecords;
+    } else {
+      DATA[mod] = newRecords.concat(DATA[mod]);
+    }
+    await persist(mod);
+    renderModule(mod);
+    summary.push({mod, count: newRecords.length});
+  }
+  renderDashboard();
+  populateOfFilter();
+  renderBulkSummary(summary);
+}
+
+function renderBulkSummary(summary){
+  document.getElementById('bulkStepLabel').textContent = 'Mise à jour terminée';
+  const list = summary.map(s=>`<div style="margin-bottom:4px;"><span class="num" style="font-size:18px;">${s.count}</span> — ${MODULE_LABELS[s.mod]}</div>`).join('');
+  document.getElementById('bulkBody').innerHTML = `<div class="import-summary">${list || 'Aucune donnée importée.'}</div>`;
+  document.getElementById('bulkFooter').innerHTML = `<span></span><button class="btn amber" onclick="closeBulkImportModal()">Terminer</button>`;
+}
+
+/* =========================================================================
+   EXPORT — Excel complet (toutes les données dans un seul fichier)
+   ========================================================================= */
+function buildSheetForModule(mod){
+  const fields = FIELDS[mod];
+  const rows = DATA[mod].map(rec=>{
+    const row = {};
+    fields.forEach(f=>{
+      let val = rec[f.key] || '';
+      if(f.type === 'date' && val) val = fmtDate(val);
+      row[f.label] = val;
+    });
+    return row;
+  });
+  const ws = rows.length
+    ? XLSX.utils.json_to_sheet(rows, {header: fields.map(f=>f.label)})
+    : XLSX.utils.aoa_to_sheet([fields.map(f=>f.label)]);
+  ws['!cols'] = fields.map(f=>({wch: Math.max(12, f.label.length + 2)}));
+  return ws;
+}
+
+function exportModuleToExcel(mod){
+  if(typeof XLSX === 'undefined'){
+    alert("La librairie d'export n'a pas pu se charger (pas de connexion internet ?). Réessayez une fois en ligne.");
+    return;
+  }
+  if(!DATA[mod].length){
+    if(!confirm("Ce module ne contient aucune donnée pour l'instant. Exporter quand même un fichier vide ?")) return;
+  }
+  const wb = XLSX.utils.book_new();
+  const sheetName = MODULE_LABELS[mod].replace(/[\\/*?\[\]:]/g,'').slice(0,31);
+  XLSX.utils.book_append_sheet(wb, buildSheetForModule(mod), sheetName);
+  const slug = mod;
+  XLSX.writeFile(wb, `Mzinda_${slug}_${todayStr()}.xlsx`);
+}
+
+function makeBarText(value, max, width){
+  width = width || 24;
+  const filled = max > 0 ? Math.round((value / max) * width) : 0;
+  return '█'.repeat(Math.max(0, filled)) + '░'.repeat(Math.max(0, width - filled));
+}
+
+function buildDailyReportSheet(){
+  const k = computeDashboardKPIs();
+  const rows = [
+    ['MZINDA — RAPPORT JOURNALIER', '', ''],
+    ['Site', 'Mzinda — Montage SCIF', ''],
+    ['Date du rapport', fmtDate(todayStr()), ''],
+    ['', '', ''],
+    ['EFFECTIF', '', ''],
+    ['Effectif total (personnel)', k.totalPersonnel, ''],
+    ["Absents aujourd'hui", k.absentsAujourdhui, ''],
+    ['Effectif présent', k.effectifPresent, ''],
+    ["Nombre d'OF actifs", k.ofCount, ''],
+    ['Taux de présence (temps réel)', k.tauxPresence!==null ? k.tauxPresence+'%' : 'N/A', ''],
+    [`Taux de présence — relevé RH du ${k.dateDernierRH?fmtDate(k.dateDernierRH):'—'}`, k.tauxPresenceRH!==null ? k.tauxPresenceRH+'%' : 'N/A', ''],
+    ['', '', ''],
+    ['ABSENCES', '', ''],
+    ['Absences ce mois-ci', k.absMonth, ''],
+    ['', '', ''],
+    ['VISITES MÉDICALES', '', ''],
+    ['Visites médicales valables', k.visitesValables, ''],
+    ['Visites médicales à renouveler', k.visitesARenouveler, ''],
+    ['', '', ''],
+    ['HSE — SÉCURITÉ', '', ''],
+    ['Accidents du travail (AT)', k.atCount, ''],
+    ['Incidents', k.incidentCount, ''],
+    ['Presque-accidents (PS)', k.psCount, ''],
+    ['Évènements HSE en cours', k.hseOuverts, ''],
+    ['Évènements HSE au total', k.hseTotal, ''],
+    ['', '', ''],
+  ];
+
+  // même répartition que le graphique "Effectif par fonction" du tableau de bord
+  const byFonction = {};
+  DATA.personnel.forEach(r=>{
+    const f = r.fonction || 'Non renseigné';
+    byFonction[f] = (byFonction[f]||0)+1;
+  });
+  const fonctionEntries = Object.entries(byFonction).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const maxF = Math.max(1, ...fonctionEntries.map(e=>e[1]));
+  rows.push(['EFFECTIF PAR FONCTION (top 8)', '', '']);
+  fonctionEntries.forEach(([f,n])=>{
+    rows.push([f, n, makeBarText(n, maxF)]);
+  });
+  rows.push(['', '', '']);
+
+  // même répartition que le graphique "Effectif par OF" du tableau de bord
+  const byOF = {};
+  DATA.personnel.forEach(r=>{
+    const o = r.of || 'Non renseigné';
+    byOF[o] = (byOF[o]||0)+1;
+  });
+  const ofEntries = Object.entries(byOF).sort((a,b)=>b[1]-a[1]);
+  const maxO = Math.max(1, ...ofEntries.map(e=>e[1]));
+  rows.push(['EFFECTIF PAR OF', '', '']);
+  ofEntries.forEach(([o,n])=>{
+    rows.push([o, n, makeBarText(n, maxO)]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:42},{wch:12},{wch:28}];
+  ws['!merges'] = [{s:{r:0,c:0}, e:{r:0,c:2}}];
+  return ws;
+}
+
+function exportAllToExcel(){
+  if(typeof XLSX === 'undefined'){
+    alert("La librairie d'export n'a pas pu se charger (pas de connexion internet ?). Réessayez une fois en ligne.");
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  const sheetNameUsed = new Set();
+
+  XLSX.utils.book_append_sheet(wb, buildDailyReportSheet(), 'Rapport journalier');
+  sheetNameUsed.add('Rapport journalier');
+
+  Object.keys(FIELDS).forEach(mod=>{
+    const ws = buildSheetForModule(mod);
+    let sheetName = MODULE_LABELS[mod].replace(/[\\/*?\[\]:]/g,'').slice(0,31);
+    let base = sheetName, n = 2;
+    while(sheetNameUsed.has(sheetName)){ sheetName = (base + ' ' + n).slice(0,31); n++; }
+    sheetNameUsed.add(sheetName);
+
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  });
+
+  XLSX.writeFile(wb, `Mzinda_rapport_journalier_${todayStr()}.xlsx`);
+}
+
+async function recalcAllVisiteDates(){
+  if(!confirm("Recalculer la date de prochaine visite pour TOUS les dossiers, comme (date de visite + 1 an) ? Cela remplacera les valeurs déjà saisies.")) return;
+  let count = 0;
+  DATA.visites.forEach(r=>{
+    if(r.date_visite){ r.date_prochaine_visite = addOneYear(r.date_visite); count++; }
+  });
+  await persist('visites');
+  renderModule('visites');
+  renderDashboard();
+  alert(count + ' dossier(s) recalculé(s).');
+}
+
+/* =========================================================================
+   NAVIGATION
+   ========================================================================= */
+document.getElementById('sidebar').addEventListener('click', (e)=>{
+  const btn = e.target.closest('button[data-view]');
+  if(!btn) return;
+  document.querySelectorAll('nav.sidebar button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+btn.dataset.view).classList.add('active');
+});
+
+/* =========================================================================
+   INIT
+   ========================================================================= */
+async function init(){
+  try{
+    await loadAll();
+  }catch(e){
+    console.error('Erreur au chargement', e);
+    warnStorageUnavailable();
+    for(const mod of Object.keys(SEED_DATA)){
+      if(!DATA[mod] || !DATA[mod].length) DATA[mod] = SEED_DATA[mod];
+    }
+  }
+  try{ populateOfFilter(); }catch(e){ console.error(e); }
+  ['personnel','rh','absences','visites','hse'].forEach(mod=>{
+    try{ renderModule(mod); }catch(e){ console.error('Erreur affichage', mod, e); }
+  });
+  try{ renderDashboard(); }catch(e){ console.error('Erreur tableau de bord', e); }
+  if(USING_LOCAL_FALLBACK){ noteLocalFallback(); }
+}
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
